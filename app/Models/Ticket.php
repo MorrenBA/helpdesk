@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+
+class Ticket extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'ticket_number',
+        'user_id',
+        'category_id',
+        'sub_item_id',
+        'brand_id',
+        'location_id',
+        'assigned_to',
+        'subject',
+        'description',
+        'status',
+        'attachment',
+        'resolved_at',
+        'started_at',
+        'proof_attachment',
+        'waiting_approval',
+        'rejection_reason',
+        'rejected_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'resolved_at' => 'datetime',
+            'started_at' => 'datetime',
+            'waiting_approval' => 'boolean',
+            'rejected_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Ticket $ticket) {
+            if ($ticket->ticket_number) {
+                return;
+            }
+
+            $ticket->ticket_number = static::nextTicketNumber();
+        });
+    }
+
+    public static function nextTicketNumber(): string
+    {
+        return DB::transaction(function () {
+            $year = (int) now()->format('Y');
+
+            TicketSequence::insertOrIgnore(['year' => $year, 'last_number' => 0]);
+
+            $sequence = TicketSequence::where('year', $year)->lockForUpdate()->first();
+            $sequence->last_number += 1;
+            $sequence->save();
+
+            return 'TCK-'.$year.'-'.str_pad($sequence->last_number, 4, '0', STR_PAD_LEFT);
+        });
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function subItem(): BelongsTo
+    {
+        return $this->belongsTo(SubItem::class);
+    }
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function replies(): HasMany
+    {
+        return $this->hasMany(Reply::class)->orderBy('created_at');
+    }
+
+    public function scopeOwnedBy($query, $userId)
+    {
+        return $query->where('user_id', $userId);
+    }
+
+    public function scopeOrderByUrgency($query)
+    {
+        // Pakai CASE (bukan FIELD) agar kompatibel MySQL & SQLite (test :memory:).
+        return $query
+            ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 WHEN 'on_progress' THEN 2 WHEN 'done' THEN 3 ELSE 4 END")
+            ->orderByDesc('created_at');
+    }
+}
