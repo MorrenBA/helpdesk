@@ -28,11 +28,17 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        $fallback = Auth::user()->role === 'user'
-            ? route('user.tickets.index', absolute: false)
-            : route('dashboard', absolute: false);
+        $user = Auth::user();
 
-        return redirect()->intended($fallback);
+        $fallback = match (true) {
+            $user->isTechnician() => route('technician.tickets.index', absolute: false),
+            $user->role === 'user' => route('user.tickets.index', absolute: false),
+            default => route('dashboard', absolute: false),
+        };
+
+        return $user->isTechnician()
+            ? redirect()->to($fallback)
+            : redirect()->intended($fallback);
     }
 
     /**

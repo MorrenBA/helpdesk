@@ -27,7 +27,34 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('user.tickets.index', absolute: false));
+    }
+
+    public function test_technicians_are_redirected_to_their_tasks_after_login(): void
+    {
+        $technician = User::factory()->create(['role' => 'technician']);
+
+        $response = $this->post('/login', [
+            'email' => $technician->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect(route('technician.tickets.index', absolute: false));
+    }
+
+    public function test_technician_login_ignores_intended_dashboard_url(): void
+    {
+        $technician = User::factory()->create(['role' => 'technician']);
+
+        $this->get('/dashboard');
+
+        $response = $this->post('/login', [
+            'email' => $technician->email,
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect(route('technician.tickets.index', absolute: false));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

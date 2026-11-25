@@ -13,9 +13,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     if (auth()->check()) {
-        return auth()->user()->role === 'user'
-            ? redirect()->route('user.tickets.index')
-            : redirect()->route('dashboard');
+        return match (auth()->user()->role) {
+            'user' => redirect()->route('user.tickets.index'),
+            'technician' => redirect()->route('technician.tickets.index'),
+            default => redirect()->route('dashboard'),
+        };
     }
 
     return redirect()->route('login');
