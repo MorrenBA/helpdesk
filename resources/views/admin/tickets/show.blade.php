@@ -40,6 +40,14 @@
                 </div>
             @endif
 
+            @if($ticket->last_timeout_at)
+                <div class="mb-6 rounded-2xl border border-rose-400/20 bg-rose-500/[0.08] px-5 py-3.5 text-sm text-rose-200">
+                    Tiket ini dikembalikan otomatis karena teknisi tidak memberi balasan sebelum batas waktu.
+                    Terakhir: {{ $ticket->last_timeout_at->format('d M Y, H:i') }} ({{ $ticket->timeout_count }}x).
+                    Silakan pilih teknisi lain.
+                </div>
+            @endif
+
             {{-- Back Link --}}
             <a href="{{ route('admin.tickets.index') }}" class="mb-6 inline-flex items-center gap-2 rounded-xl bg-white/[0.04] px-4 py-2 text-sm text-slate-400 ring-1 ring-white/[0.08] transition-all duration-200 hover:bg-white/[0.06] hover:text-indigo-300 hover:ring-indigo-400/30" data-aos="fade-down">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
@@ -124,6 +132,8 @@
                             </div>
                         </div>
                     </div>
+
+                    <x-ticket-asset :ticket="$ticket" />
 
                     <div class="mt-6 pt-6 border-t border-white/[0.06]">
                         <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Deskripsi Kendala</h3>
@@ -226,6 +236,15 @@
                                 </p>
                             </div>
                         </div>
+                        @if($ticket->response_due_at && $ticket->status === 'on_progress' && ! $ticket->waiting_approval)
+                            <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-500/[0.06] px-4 py-3 ring-1 ring-amber-400/20">
+                                <p class="text-sm text-amber-200">
+                                    Batas balasan teknisi:
+                                    <span class="font-semibold">{{ $ticket->response_due_at->format('d M Y, H:i') }}</span>
+                                </p>
+                                <x-ticket-countdown :ticket="$ticket" />
+                            </div>
+                        @endif
                         @if($ticket->started_at)
                             <p class="mb-4 flex items-center gap-2 text-sm text-slate-400">
                                 <svg class="h-4 w-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>

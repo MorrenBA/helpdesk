@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Technician;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
+use App\Services\TicketTimeoutService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -25,12 +26,12 @@ class TechnicianTicketController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $ticket->load('replies.user', 'user', 'category');
+        $ticket->load('replies.user', 'user', 'category', 'subItem', 'brand', 'location', 'asset');
 
         return view('technician.tickets.show', compact('ticket'));
     }
 
-    public function start(Ticket $ticket)
+    public function start(Ticket $ticket, TicketTimeoutService $timeoutService)
     {
         if ($ticket->assigned_to !== Auth::id()) {
             abort(403);
@@ -52,11 +53,16 @@ class TechnicianTicketController extends Controller
             'started_at' => now(),
         ]);
 
-        return back()->with('success', 'Waktu mulai tercatat. Kerjakan tiket, lalu unggah bukti penyelesaian untuk dikirim ke admin.');
+        $timeoutService->stop($ticket);
+
+        return back()->with('success', 'Pengerjaan dimulai. Batas waktu respons teknisi dibatalkan.');
     }
 
-    public function reply(Request $request, Ticket $ticket)
-    {
+    public function reply(
+        Request $request,
+        Ticket $ticket,
+        TicketTimeoutService $timeoutService,
+    ) {
         if ($ticket->assigned_to !== Auth::id()) {
             abort(403);
         }
@@ -70,7 +76,9 @@ class TechnicianTicketController extends Controller
             'message' => $request->message,
         ]);
 
-        return back()->with('success', 'Balasan terkirim.');
+        $timeoutService->stop($ticket);
+
+        return back()->with('success', 'Balasan terkirim. Batas waktu respons teknisi dibatalkan.');
     }
 
     public function resolve(Request $request, Ticket $ticket)

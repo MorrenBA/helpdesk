@@ -61,6 +61,19 @@
                 </div>
             @endif
 
+            @if($ticket->response_due_at && $ticket->status === 'on_progress' && ! $ticket->waiting_approval)
+                <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] px-5 py-4 ring-1 ring-amber-400/15"
+                     data-aos="fade-down" data-aos-delay="75">
+                    <div>
+                        <p class="text-sm font-bold text-amber-300">Batas Respons Teknisi</p>
+                        <p class="mt-0.5 text-xs text-slate-400">
+                            Balas atau klik Mulai Pengerjaan sebelum waktu habis. Jika tidak, tiket kembali ke admin.
+                        </p>
+                    </div>
+                    <x-ticket-countdown :ticket="$ticket" />
+                </div>
+            @endif
+
             {{-- Ticket Details Card --}}
             <div class="glass-card rounded-2xl overflow-hidden mb-4" data-aos="fade-up">
                 <div class="p-6 sm:p-7">
@@ -140,10 +153,11 @@
                                     </dt>
                                     <dd class="mt-1 text-sm font-medium text-slate-200">{{ $ticket->created_at->format('d M Y, H:i') }}</dd>
                                 </div>
-                            </dl>
-                        </div>
+                             </dl>
+                             <x-ticket-asset :ticket="$ticket" />
+                         </div>
 
-                        {{-- Right: description --}}
+                         {{-- Right: description --}}
                         <div class="flex min-w-0 flex-col justify-between border-t border-white/[0.06] pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
                             <h3 class="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Deskripsi Kendala</h3>
                             <div class="mt-3 flex-1 rounded-xl bg-white/[0.03] p-4 ring-1 ring-white/[0.06]">

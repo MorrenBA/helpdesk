@@ -4,10 +4,13 @@ use App\Http\Controllers\Admin\AdminTicketController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\LocationController;
+use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SubItemController;
 use App\Http\Controllers\Admin\TechnicianController;
+use App\Http\Controllers\Admin\UserAssetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ThemeController;
 use App\Http\Controllers\User\TicketController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,13 +36,13 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    Route::post('/theme', [ThemeController::class, 'update'])->name('theme.update');
+
     // ===== ROUTE KHUSUS USER =====
     Route::middleware('role:user')->prefix('user')->name('user.')->group(function () {
         Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
         Route::get('/tickets/create', [TicketController::class, 'create'])->name('tickets.create');
         Route::post('/tickets', [TicketController::class, 'store'])->name('tickets.store');
-        Route::get('/sub-items', [TicketController::class, 'getSubItems'])->middleware('throttle:ajax')->name('sub-items');
-        Route::get('/brands', [TicketController::class, 'getBrands'])->middleware('throttle:ajax')->name('brands');
         Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/reply', [TicketController::class, 'reply'])->middleware('throttle:reply')->name('tickets.reply');
         Route::post('/tickets/{ticket}/resubmit', [TicketController::class, 'resubmit'])->middleware('throttle:reply')->name('tickets.resubmit');
@@ -47,6 +50,11 @@ Route::middleware('auth')->group(function () {
 
     // ===== ROUTE KHUSUS ADMIN =====
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
+        Route::put('/settings', [SettingController::class, 'update'])
+            ->middleware('throttle:admin-crud')
+            ->name('settings.update');
+
         Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
         Route::get('/tickets/report', [AdminTicketController::class, 'report'])->name('tickets.report');
         Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('tickets.show');
@@ -75,6 +83,26 @@ Route::middleware('auth')->group(function () {
         Route::get('brands/{brand}/edit', [BrandController::class, 'edit'])->name('brands.edit');
         Route::put('brands/{brand}', [BrandController::class, 'update'])->middleware('throttle:admin-crud')->name('brands.update');
         Route::delete('brands/{brand}', [BrandController::class, 'destroy'])->middleware('throttle:admin-crud')->name('brands.destroy');
+
+        Route::get('user-assets', [UserAssetController::class, 'index'])->name('user-assets.index');
+        Route::get('user-assets/create', [UserAssetController::class, 'create'])->name('user-assets.create');
+        Route::get('user-assets/sub-items', [UserAssetController::class, 'getSubItems'])
+            ->middleware('throttle:ajax')
+            ->name('user-assets.sub-items');
+        Route::get('user-assets/brands', [UserAssetController::class, 'getBrands'])
+            ->middleware('throttle:ajax')
+            ->name('user-assets.brands');
+        Route::post('user-assets', [UserAssetController::class, 'store'])
+            ->middleware('throttle:admin-crud')
+            ->name('user-assets.store');
+        Route::get('user-assets/{user_asset}/edit', [UserAssetController::class, 'edit'])
+            ->name('user-assets.edit');
+        Route::put('user-assets/{user_asset}', [UserAssetController::class, 'update'])
+            ->middleware('throttle:admin-crud')
+            ->name('user-assets.update');
+        Route::delete('user-assets/{user_asset}', [UserAssetController::class, 'destroy'])
+            ->middleware('throttle:admin-crud')
+            ->name('user-assets.destroy');
 
         Route::get('locations', [LocationController::class, 'index'])->name('locations.index');
         Route::get('locations/create', [LocationController::class, 'create'])->name('locations.create');

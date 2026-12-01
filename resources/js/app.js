@@ -3,13 +3,59 @@ import Chart from 'chart.js/auto';
 
 window.Alpine = Alpine;
 
-// ---------- Chart.js dark theme for the admin dashboard ----------
-const GRID_COLOR = 'rgba(148, 163, 184, 0.07)';
-const TICK_COLOR = 'rgba(203, 213, 225, 0.72)';
+const THEME_KEY = 'helpdesk-theme';
+
+function currentTheme() {
+    return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+}
+
+function applyTheme(theme, persist = true) {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.classList.toggle('dark', next === 'dark');
+
+    if (persist) {
+        localStorage.setItem(THEME_KEY, next);
+    }
+
+    syncChartTheme();
+    initCharts();
+    window.dispatchEvent(new CustomEvent('theme-changed', { detail: { theme: next } }));
+}
+
+window.applyTheme = applyTheme;
+window.currentTheme = currentTheme;
+
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
+    if (!localStorage.getItem(THEME_KEY) && !window.themeHasServerPreference) {
+        applyTheme(event.matches ? 'dark' : 'light', false);
+    }
+});
+
+// ---------- Chart.js theme-aware colors for the admin dashboard ----------
 const BAR_START = '#6366f1';
 const BAR_END = '#a855f7';
 
-Chart.defaults.color = TICK_COLOR;
+function isDarkTheme() {
+    return currentTheme() === 'dark';
+}
+
+function gridColor() {
+    return isDarkTheme() ? 'rgba(148, 163, 184, 0.07)' : 'rgba(15, 23, 42, 0.08)';
+}
+
+function tickColor() {
+    return isDarkTheme() ? 'rgba(203, 213, 225, 0.72)' : 'rgba(71, 85, 105, 0.85)';
+}
+
+function yTickColor() {
+    return isDarkTheme() ? '#e2e8f0' : '#334155';
+}
+
+function syncChartTheme() {
+    Chart.defaults.color = tickColor();
+}
+
+syncChartTheme();
 Chart.defaults.font.family = "'Figtree', ui-sans-serif, system-ui, sans-serif";
 Chart.defaults.animation.duration = 900;
 
@@ -24,10 +70,10 @@ function barGradient(context) {
 
 function darkTooltip() {
     return {
-        backgroundColor: 'rgba(15, 23, 42, 0.96)',
-        titleColor: '#e2e8f0',
-        bodyColor: '#cbd5e1',
-        borderColor: 'rgba(129, 140, 248, 0.4)',
+        backgroundColor: isDarkTheme() ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+        titleColor: isDarkTheme() ? '#e2e8f0' : '#0f172a',
+        bodyColor: isDarkTheme() ? '#cbd5e1' : '#334155',
+        borderColor: isDarkTheme() ? 'rgba(129, 140, 248, 0.4)' : 'rgba(15, 23, 42, 0.12)',
         borderWidth: 1,
         padding: 12,
         cornerRadius: 12,
@@ -74,7 +120,7 @@ function renderChart(canvas) {
             datasets: [{
                 data: values,
                 backgroundColor: canvas.dataset.chart === 'donut' ? colors : barGradient,
-                borderColor: '#0f172a',
+                borderColor: isDarkTheme() ? '#0f172a' : '#ffffff',
                 borderWidth: canvas.dataset.chart === 'donut' ? 3 : 0,
                 hoverOffset: canvas.dataset.chart === 'donut' ? 8 : 0,
                 maxBarThickness: 16,
@@ -95,16 +141,16 @@ function renderChart(canvas) {
             scales: canvas.dataset.chart === 'donut'
                 ? {}
                 : {
-                      x: {
-                          grid: { color: GRID_COLOR, drawTicks: false },
-                          border: { display: false },
-                          ticks: { color: TICK_COLOR, font: { size: 11 }, precision: 0 },
-                      },
-                      y: {
-                          grid: { display: false },
-                          border: { display: false },
-                          ticks: { color: '#e2e8f0', font: { size: 12, weight: '600' } },
-                      },
+                          x: {
+                              grid: { color: gridColor(), drawTicks: false },
+                              border: { display: false },
+                              ticks: { color: tickColor(), font: { size: 11 }, precision: 0 },
+                          },
+                          y: {
+                              grid: { display: false },
+                              border: { display: false },
+                              ticks: { color: yTickColor(), font: { size: 12, weight: '600' } },
+                          },
                   },
         },
     });
@@ -161,5 +207,39 @@ window.addEventListener('load', () => {
         bindChartResize();
     });
 });
+
+Alpine.data('ticketCountdown', (deadline) => ({
+    deadline: deadline ? new Date(deadline).getTime() : null,
+    label: '-',
+    danger: false,
+    timer: null,
+    init() {
+        if (!this.deadline) {
+            return;
+        }
+        this.tick();
+        this.timer = setInterval(() => this.tick(), 1000);
+    },
+    destroy() {
+        if (this.timer) {
+            clearInterval(this.timer);
+        }
+    },
+    tick() {
+        const remaining = this.deadline - Date.now();
+        if (remaining <= 0) {
+            this.label = 'Timeout';
+            this.danger = true;
+            return;
+        }
+        const hours = Math.floor(remaining / 3600000);
+        const minutes = Math.floor((remaining % 3600000) / 60000);
+        const seconds = Math.floor((remaining % 60000) / 1000);
+        this.label = hours > 0
+            ? `${hours}j ${minutes}m`
+            : `${minutes}m ${String(seconds).padStart(2, '0')}d`;
+        this.danger = remaining <= 600000;
+    },
+}));
 
 Alpine.start();

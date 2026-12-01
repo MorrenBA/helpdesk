@@ -6,6 +6,8 @@
         str_starts_with($route, 'admin.sub-items') => 'Sub Kategori',
         str_starts_with($route, 'admin.brands') => 'Merek',
         str_starts_with($route, 'admin.locations') => 'Lokasi',
+        str_starts_with($route, 'admin.user-assets') => 'Aset User',
+        str_starts_with($route, 'admin.settings') => 'Pengaturan',
         str_starts_with($route, 'technician.tickets') => 'Daftar Tugas',
         str_starts_with($route, 'user.tickets') => 'Tiket Saya',
         str_starts_with($route, 'profile') => 'Profil',
@@ -55,8 +57,10 @@
             </div>
         </div>
 
-        {{-- Right: user dropdown --}}
-        <div class="flex shrink-0 items-center">
+        {{-- Right: theme + user dropdown --}}
+        <div class="flex shrink-0 items-center gap-2">
+            <x-theme-toggle />
+
             <x-dropdown align="right" width="48">
                 <x-slot name="trigger">
                     <button class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-white/80 transition-colors duration-150 hover:bg-white/[0.06] focus:outline-none">

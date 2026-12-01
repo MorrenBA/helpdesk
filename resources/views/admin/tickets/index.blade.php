@@ -82,6 +82,7 @@
                                 <th class="px-5 py-4 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Kategori</th>
                                 <th class="px-5 py-4 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Status</th>
                                 <th class="px-5 py-4 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Teknisi</th>
+                                <th class="px-5 py-4 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Sisa Waktu</th>
                                 <th class="px-5 py-4 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Aksi</th>
                             </tr>
                         </thead>
@@ -146,6 +147,9 @@
                                         <span class="text-slate-500">-</span>
                                     @endif
                                 </td>
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <x-ticket-countdown :ticket="$ticket" />
+                                </td>
                                 <td class="px-5 py-4">
                                     <a href="{{ route('admin.tickets.show', $ticket) }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-indigo-300 ring-1 ring-white/[0.08] transition-all duration-200 hover:bg-indigo-500/[0.12] hover:text-indigo-200 hover:ring-indigo-400/30">
                                         Kelola
@@ -155,7 +159,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="8" class="px-5 py-16 text-center">
+                                <td colspan="9" class="px-5 py-16 text-center">
                                     <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/[0.04] ring-1 ring-white/[0.08]">
                                         <svg class="h-7 w-7 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                                     </div>

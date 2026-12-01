@@ -127,6 +127,8 @@
                                 </div>
                             </div>
 
+                            <x-ticket-asset :ticket="$ticket" />
+
                             <div class="mt-6 pt-6 border-t border-white/[0.06]">
                                 <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Deskripsi Kendala</h3>
                                 <p class="text-slate-300 whitespace-pre-line leading-relaxed">{{ $ticket->description }}</p>

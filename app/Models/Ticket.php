@@ -19,7 +19,14 @@ class Ticket extends Model
         'sub_item_id',
         'brand_id',
         'location_id',
+        'user_asset_id',
+        'asset_name',
+        'asset_identifier',
         'assigned_to',
+        'assigned_at',
+        'response_due_at',
+        'timeout_count',
+        'last_timeout_at',
         'subject',
         'description',
         'status',
@@ -37,6 +44,10 @@ class Ticket extends Model
         return [
             'resolved_at' => 'datetime',
             'started_at' => 'datetime',
+            'assigned_at' => 'datetime',
+            'response_due_at' => 'datetime',
+            'last_timeout_at' => 'datetime',
+            'timeout_count' => 'integer',
             'waiting_approval' => 'boolean',
             'rejected_at' => 'datetime',
         ];
@@ -91,6 +102,11 @@ class Ticket extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    public function asset(): BelongsTo
+    {
+        return $this->belongsTo(UserAsset::class, 'user_asset_id');
     }
 
     public function assignee(): BelongsTo

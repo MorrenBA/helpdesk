@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\SubItem;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\UserAsset;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
@@ -31,6 +32,18 @@ class TicketRejectionTest extends TestCase
         return Category::create([
             'name' => 'Elektronik',
             'slug' => 'elektronik',
+        ]);
+    }
+
+    private function makeAsset(User $owner): UserAsset
+    {
+        return UserAsset::create([
+            'user_id' => $owner->id,
+            'type' => UserAsset::TYPE_HARDWARE,
+            'name' => 'Laptop ThinkPad X270',
+            'identifier' => 'THINK-X270-001',
+            'category_id' => $this->makeCategory()->id,
+            'is_active' => true,
         ]);
     }
 
@@ -63,18 +76,12 @@ class TicketRejectionTest extends TestCase
     public function test_new_ticket_requires_image_attachment_format(): void
     {
         $user = $this->makePlainUser();
-        $category = $this->makeCategory();
-        $subItem = SubItem::create(['category_id' => $category->id, 'name' => 'Printer']);
-        $brand = Brand::create(['sub_item_id' => $subItem->id, 'name' => 'DeskJet']);
-        $location = Location::create(['name' => 'Ruang Server']);
+        $asset = $this->makeAsset($user);
 
         $this->actingAs($user)
             ->post(route('user.tickets.store'), [
-                'category_id' => $category->id,
-                'sub_item_id' => $subItem->id,
-                'brand_id' => $brand->id,
-                'location_id' => $location->id,
-                'description' => 'Printer tidak bisa mencetak',
+                'user_asset_id' => $asset->id,
+                'description' => 'Laptop tidak bisa menyala',
                 'attachment' => UploadedFile::fake()->create('dokumen.pdf', 200),
             ])
             ->assertSessionHasErrors('attachment');
@@ -83,17 +90,11 @@ class TicketRejectionTest extends TestCase
     public function test_new_ticket_accepts_image_attachment(): void
     {
         $user = $this->makePlainUser();
-        $category = $this->makeCategory();
-        $subItem = SubItem::create(['category_id' => $category->id, 'name' => 'Laptop']);
-        $brand = Brand::create(['sub_item_id' => $subItem->id, 'name' => 'Probook']);
-        $location = Location::create(['name' => 'Lab 2']);
+        $asset = $this->makeAsset($user);
 
         $this->actingAs($user)
             ->post(route('user.tickets.store'), [
-                'category_id' => $category->id,
-                'sub_item_id' => $subItem->id,
-                'brand_id' => $brand->id,
-                'location_id' => $location->id,
+                'user_asset_id' => $asset->id,
                 'description' => 'Baterai cepat habis',
                 'attachment' => UploadedFile::fake()->image('foto.png')->size(100),
             ])

@@ -85,18 +85,29 @@
 
             @if(!$hasActiveTicket)
             {{-- Form Card --}}
+            @php
+                $assetPayload = $assets->map(fn ($asset) => [
+                    'id' => $asset->id,
+                    'name' => $asset->name,
+                    'identifier' => $asset->identifier,
+                    'type_label' => $asset->typeLabel(),
+                    'identifier_label' => $asset->identifierLabel(),
+                    'location_name' => $asset->location?->name,
+                ])->values()->all();
+            @endphp
+
             <div class="glass-card rounded-2xl overflow-hidden" data-aos="fade-up">
                 {{-- Step Indicator --}}
                 <div class="px-6 sm:px-8 pt-6 border-b border-white/[0.06]">
                     <div class="flex items-center gap-2 mb-6">
                         <div class="flex items-center gap-1.5">
                             <span class="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-[11px] font-bold text-white shadow-md shadow-indigo-500/30 ring-1 ring-indigo-400/30">1</span>
-                            <span class="text-xs font-semibold text-slate-200">Detail Barang</span>
+                            <span class="text-xs font-semibold text-slate-200">Pilih Aset</span>
                         </div>
                         <div class="mx-2 h-px flex-1 bg-white/[0.08]"></div>
                         <div class="flex items-center gap-1.5">
                             <span class="flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-bold text-slate-500 ring-1 ring-white/[0.08]">2</span>
-                            <span class="text-xs font-medium text-slate-500">Kendala</span>
+                            <span class="text-xs font-medium text-slate-500">Bukti Kerusakan</span>
                         </div>
                     </div>
                 </div>
@@ -106,109 +117,61 @@
                       x-init="init()">
                     @csrf
 
-                    {{-- Kategori --}}
-                    <div class="mb-6">
-                        <label for="category_id" class="mb-1.5 block text-sm font-semibold text-slate-200">
-                            Kategori <span class="text-rose-400">*</span>
-                        </label>
-                        <div class="group relative">
-                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                                <svg class="h-4 w-4 text-slate-500 transition-colors group-focus-within:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                    {{-- Aset terdaftar milik user --}}
+                    <div class="mb-7">
+                        <div class="mb-3 flex items-center justify-between gap-3">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-200">Aset Anda yang Terdaftar</p>
+                                <p class="mt-1 text-xs text-slate-500">Data ini sudah tercatat di sistem, jadi tidak perlu memilih kategori lagi.</p>
                             </div>
-                            <select name="category_id" id="category_id"
-                                class="glass-select pl-10 pr-10"
-                                @change="onCategoryChange" required>
-                                <option value="">-- Pilih Kategori --</option>
-                                @foreach($categories as $category)
-                                    <option value="{{ $category->id }}" @selected(old('category_id') == $category->id)>{{ $category->name }}</option>
+                            @if($assets->isNotEmpty())
+                                <span class="shrink-0 rounded-lg bg-indigo-500/[0.1] px-2.5 py-1 text-[11px] font-semibold text-indigo-300 ring-1 ring-indigo-400/20">{{ $assets->count() }} aset</span>
+                            @endif
+                        </div>
+
+                        @if($assets->isEmpty())
+                            <div class="rounded-xl border border-dashed border-white/[0.12] bg-white/[0.02] px-4 py-8 text-center">
+                                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/[0.10] ring-1 ring-indigo-400/20">
+                                    <svg class="h-6 w-6 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                                </div>
+                                <p class="text-sm font-semibold text-slate-200">Belum ada aset terdaftar atas nama Anda</p>
+                                <p class="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">Hubungi admin untuk mendaftarkan laptop, keyboard, atau software Web sebelum membuat tiket.</p>
+                                <a href="{{ route('user.tickets.index') }}" class="btn-glow mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-indigo-500/20 ring-1 ring-indigo-400/20 transition-all duration-200 hover:from-indigo-500 hover:to-violet-500">
+                                    Lihat Daftar Tiket
+                                </a>
+                            </div>
+                        @else
+                            <div class="space-y-2.5">
+                                @foreach($assets as $asset)
+                                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3.5 ring-1 transition-all duration-200 hover:border-indigo-400/40 hover:bg-indigo-500/[0.05]"
+                                           :class="selectedAssetId == {{ $asset->id }} && !useFallback
+                                               ? 'border-indigo-400/50 bg-indigo-500/[0.08] ring-indigo-400/30'
+                                               : 'border-white/[0.08] bg-white/[0.02] ring-white/[0.06]'">
+                                        <input type="radio" name="user_asset_id" value="{{ $asset->id }}"
+                                               class="mt-0.5 h-4 w-4 shrink-0 border-white/20 bg-white/5 text-indigo-500 focus:ring-indigo-400"
+                                                x-model="selectedAssetId"
+                                                @change="syncAssetSubject()"
+                                                required
+                                                @checked(old('user_asset_id', $assets->count() === 1 ? $assets->first()->id : null) == $asset->id)>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="flex flex-wrap items-center gap-2">
+                                                <span class="font-semibold text-slate-200">{{ $asset->name }}</span>
+                                                <span class="rounded-md bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 ring-1 ring-white/[0.08]">{{ $asset->typeLabel() }}</span>
+                                            </span>
+                                            <span class="mt-1 block truncate font-mono text-[11px] text-slate-500">{{ $asset->identifier ? $asset->identifierLabel().': '.$asset->identifier : $asset->identifierLabel().': -' }}</span>
+                                            @if($asset->location)
+                                                <span class="mt-0.5 block text-[11px] text-slate-500">{{ $asset->location->name }}</span>
+                                            @endif
+                                        </span>
+                                    </label>
                                 @endforeach
-                            </select>
-                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                                <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </div>
-                        </div>
-                        <x-input-error :messages="$errors->get('category_id')" class="mt-2" />
+                        @endif
+
+                        <x-input-error :messages="$errors->get('user_asset_id')" class="mt-2" />
                     </div>
 
-                    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                        {{-- Barang (Sub Item) --}}
-                        <div x-show="selectedCategory" x-transition>
-                            <label for="sub_item_id" class="mb-1.5 block text-sm font-semibold text-slate-200">
-                                Barang <span class="text-rose-400">*</span>
-                            </label>
-                            <div class="group relative">
-                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                                    <svg class="h-4 w-4 text-slate-500 transition-colors group-focus-within:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                                </div>
-                                <select name="sub_item_id" id="sub_item_id"
-                                    class="glass-select pl-10 pr-10"
-                                    :disabled="!selectedCategory"
-                                    :class="!selectedCategory ? 'opacity-50 cursor-not-allowed' : ''"
-                                    @change="onSubItemChange" required>
-                                    <option value="" x-text="selectedCategory ? '-- Pilih Barang --' : '-- Pilih Kategori Terlebih Dahulu --'"></option>
-                                    <template x-for="item in subItems" :key="item.id">
-                                        <option :value="item.id" x-text="item.name"></option>
-                                    </template>
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                                    <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </div>
-                            </div>
-                            <x-input-error :messages="$errors->get('sub_item_id')" class="mt-2" />
-                        </div>
-
-                        {{-- Merek --}}
-                        <div x-show="subItems.length">
-                            <label for="brand_id" class="mb-1.5 block text-sm font-semibold text-slate-200">
-                                Merek <span class="text-rose-400">*</span>
-                            </label>
-                            <div class="group relative">
-                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                                    <svg class="h-4 w-4 text-slate-500 transition-colors group-focus-within:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                </div>
-                                <select name="brand_id" id="brand_id"
-                                    class="glass-select pl-10 pr-10"
-                                    @change="onBrandChange" required>
-                                    <option value="">-- Pilih Merek --</option>
-                                    <template x-for="item in brands" :key="item.id">
-                                        <option :value="item.id" x-text="item.name"></option>
-                                    </template>
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                                    <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </div>
-                            </div>
-                            <x-input-error :messages="$errors->get('brand_id')" class="mt-2" />
-                        </div>
-                    </div>
-
-                    {{-- Lokasi --}}
-                    <div class="mb-6 mt-6" x-show="brands.length">
-                        <label for="location_id" class="mb-1.5 block text-sm font-semibold text-slate-200">
-                            Lokasi Barang <span class="text-rose-400">*</span>
-                        </label>
-                        <div class="group relative">
-                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                                <svg class="h-4 w-4 text-slate-500 transition-colors group-focus-within:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            </div>
-                            <select name="location_id" id="location_id"
-                                class="glass-select pl-10 pr-10"
-                                @change="updateSubject()"
-                                required>
-                                <option value="">-- Pilih Lokasi --</option>
-                                @foreach($locations as $location)
-                                    <option value="{{ $location->id }}" @selected(old('location_id') == $location->id)>{{ $location->name }}</option>
-                                @endforeach
-                            </select>
-                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                                <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </div>
-                        </div>
-                        <x-input-error :messages="$errors->get('location_id')" class="mt-2" />
-                    </div>
-
-                    {{-- Subjek (auto-generated, disembunyikan) --}}
-                    <input type="hidden" name="subject" id="subject" :value="subject">
+                    {{-- Subjek (dihasilkan otomatis dari aset) --}}
                     <div class="mb-6" x-show="subject" x-transition x-cloak>
                         <div class="flex items-center gap-3 rounded-xl bg-indigo-500/[0.08] px-4 py-3 ring-1 ring-indigo-400/20">
                             <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/[0.12]">
@@ -221,6 +184,7 @@
                         </div>
                     </div>
 
+                    @if($assets->isNotEmpty())
                     {{-- Deskripsi --}}
                     <div class="mb-6">
                         <label for="description" class="mb-1.5 block text-sm font-semibold text-slate-200">
@@ -292,6 +256,7 @@
                             Kirim Tiket
                         </button>
                     </div>
+                    @endif
 
                 </form>
             </div>
@@ -302,90 +267,28 @@
     <script>
         function ticketForm() {
             return {
-                subItems: [],
-                brands: [],
-                subject: @json(old('subject') ?? ''),
-                selectedCategory: '',
-                selectedSubItem: null,
-                selectedBrand: null,
+                assets: @json($assetPayload),
+                selectedAssetId: @json(old('user_asset_id', $assets->count() === 1 ? $assets->first()->id : null)),
+                subject: '',
+
+                get selectedAsset() {
+                    return this.assets.find(asset => String(asset.id) === String(this.selectedAssetId));
+                },
 
                 init() {
-                    const oldCategory = @json(old('category_id'));
-                    const oldSubItem = @json(old('sub_item_id'));
-                    const oldBrand = @json(old('brand_id'));
-                    const oldLocation = @json(old('location_id'));
+                    this.syncAssetSubject();
+                },
 
-                    if (oldCategory) {
-                        this.selectedCategory = oldCategory;
-                        this.loadSubItems(oldCategory).then(() => {
-                            if (oldSubItem) {
-                                document.getElementById('sub_item_id').value = oldSubItem;
-                                this.loadBrands(oldSubItem).then(() => {
-                                    if (oldBrand) {
-                                        document.getElementById('brand_id').value = oldBrand;
-                                        this.updateSubject();
-                                    }
-                                });
-                            }
-                        });
+                syncAssetSubject() {
+                    if (! this.selectedAsset) {
+                        this.subject = '';
+                        return;
                     }
-                    if (oldLocation) {
-                        document.getElementById('location_id').value = oldLocation;
-                    }
-                },
 
-                onCategoryChange() {
-                    const categoryId = document.getElementById('category_id').value;
-                    this.subItems = [];
-                    this.brands = [];
-                    this.selectedCategory = categoryId;
-                    document.getElementById('sub_item_id').value = '';
-                    document.getElementById('brand_id').value = '';
-                    this.subject = '';
-
-                    if (categoryId) {
-                        this.loadSubItems(categoryId);
-                    }
-                },
-
-                async loadSubItems(categoryId) {
-                    const res = await fetch(`{{ route('user.sub-items') }}?category_id=${categoryId}`);
-                    this.subItems = await res.json();
-                    return this.subItems;
-                },
-
-                onSubItemChange() {
-                    const subItemId = document.getElementById('sub_item_id').value;
-                    this.brands = [];
-                    document.getElementById('brand_id').value = '';
-                    this.subject = '';
-
-                    if (subItemId) {
-                        this.loadBrands(subItemId);
-                    }
-                },
-
-                async loadBrands(subItemId) {
-                    const res = await fetch(`{{ route('user.brands') }}?sub_item_id=${subItemId}`);
-                    this.brands = await res.json();
-                    return this.brands;
-                },
-
-                onBrandChange() {
-                    this.updateSubject();
-                },
-
-                updateSubject() {
-                    const subItem = this.subItems.find(i => String(i.id) === document.getElementById('sub_item_id').value);
-                    const brand = this.brands.find(i => String(i.id) === document.getElementById('brand_id').value);
-                    const location = document.getElementById('location_id').value;
-                    const locationName = location
-                        ? document.querySelector(`#location_id option[value="${location}"]`)?.textContent ?? ''
-                        : '';
-
-                    if (subItem && brand) {
-                        this.subject = `${subItem.name} ${brand.name}${locationName ? ' - ' + locationName : ''}`;
-                    }
+                    const asset = this.selectedAsset;
+                    this.subject = asset.name
+                        + (asset.identifier ? ' [' + asset.identifier + ']' : '')
+                        + (asset.location_name ? ' - ' + asset.location_name : '');
                 }
             }
         }

@@ -10,13 +10,13 @@ class CategorySeeder extends Seeder
 {
     public function run(): void
     {
-        $categories = ['Hardware', 'Software', 'Jaringan', 'Akun & Akses'];
+        $categories = ['Hardware', 'Software'];
 
         foreach ($categories as $name) {
-            Category::create([
-                'name' => $name,
-                'slug' => Str::slug($name),
-            ]);
+            Category::firstOrCreate(
+                ['slug' => Str::slug($name)],
+                ['name' => $name],
+            );
         }
     }
 }

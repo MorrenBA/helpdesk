@@ -5,6 +5,24 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
+        @php
+            $themePreference = Auth::check() ? Auth::user()->theme : null;
+        @endphp
+        <script>
+            (() => {
+                const server = @json($themePreference);
+                window.themeHasServerPreference = Boolean(server);
+                const stored = localStorage.getItem('helpdesk-theme');
+                const system = window.matchMedia('(prefers-color-scheme: dark)').matches
+                    ? 'dark'
+                    : 'light';
+                document.documentElement.classList.toggle(
+                    'dark',
+                    (server || stored || system) === 'dark'
+                );
+            })();
+        </script>
+
         <title>{{ config('app.name', 'Helpdesk') }}</title>
 
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -29,8 +47,10 @@
         </div>
 
         {{-- Subtle grid pattern --}}
-        <div class="pointer-events-none fixed inset-0 z-0 opacity-[0.02]"
+        <div class="theme-grid pointer-events-none fixed inset-0 z-0 opacity-[0.02]"
              style="background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 64px 64px;"></div>
+
+        <div class="fixed right-4 top-4 z-50"><x-theme-toggle /></div>
 
         <div class="relative z-10 min-h-screen grid lg:grid-cols-2">
 

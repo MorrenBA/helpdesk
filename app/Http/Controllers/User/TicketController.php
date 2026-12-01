@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Location;
-use App\Models\SubItem;
 use App\Models\Ticket;
+use App\Models\UserAsset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class TicketController extends Controller
 {
@@ -39,8 +37,10 @@ class TicketController extends Controller
 
     public function create()
     {
-        $categories = Category::all();
-        $locations = Location::all();
+        $assets = auth()->user()->userAssets()->active()
+            ->with('category', 'subItem', 'brand', 'location')
+            ->latest()
+            ->get();
 
         $activeTicket = Ticket::ownedBy(auth()->id())
             ->where('status', '!=', 'done')
@@ -50,8 +50,7 @@ class TicketController extends Controller
         $hasActiveTicket = $activeTicket !== null;
 
         return view('user.tickets.create', compact(
-            'categories',
-            'locations',
+            'assets',
             'activeTicket',
             'hasActiveTicket',
         ));
@@ -68,19 +67,35 @@ class TicketController extends Controller
         }
 
         $validated = $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'sub_item_id' => 'required|exists:sub_items,id',
-            'brand_id' => 'required|exists:brands,id',
-            'location_id' => 'required|exists:locations,id',
+            'user_asset_id' => ['required', 'exists:user_assets,id'],
             'description' => 'required|string',
             'attachment' => 'nullable|image|mimes:jpeg,jpg,png|max:2048',
         ]);
 
-        $subItem = SubItem::findOrFail($validated['sub_item_id']);
-        $brand = Brand::findOrFail($validated['brand_id']);
-        $location = Location::findOrFail($validated['location_id']);
+        $asset = auth()->user()->userAssets()->active()
+            ->find($validated['user_asset_id']);
 
-        $validated['subject'] = $subItem->name.' '.$brand->name.' - '.$location->name;
+        if (! $asset) {
+            throw ValidationException::withMessages([
+                'user_asset_id' => 'Pilih aset yang terdaftar atas nama Anda.',
+            ]);
+        }
+
+        if (! $asset->category_id) {
+            throw ValidationException::withMessages([
+                'user_asset_id' => 'Aset ini belum memiliki kategori. Hubungi admin untuk melengkapi data aset.',
+            ]);
+        }
+
+        $validated['user_asset_id'] = $asset->id;
+        $validated['asset_name'] = $asset->name;
+        $validated['asset_identifier'] = $asset->identifier;
+        $validated['category_id'] = $asset->category_id;
+        $validated['sub_item_id'] = $asset->sub_item_id;
+        $validated['brand_id'] = $asset->brand_id;
+        $validated['location_id'] = $asset->location_id;
+        $validated['subject'] = $this->assetSubject($asset);
+
         $validated['user_id'] = auth()->id();
         $validated['status'] = 'pending';
         $validated['ticket_number'] = Ticket::nextTicketNumber();
@@ -100,7 +115,7 @@ class TicketController extends Controller
     {
         abort_if($ticket->user_id !== auth()->id(), 403);
 
-        $ticket->load('replies.user', 'category', 'subItem', 'brand', 'location', 'assignee');
+        $ticket->load('replies.user', 'category', 'subItem', 'brand', 'location', 'asset', 'assignee');
 
         return view('user.tickets.show', compact('ticket'));
     }
@@ -158,15 +173,14 @@ class TicketController extends Controller
             ->with('success', 'Bukti foto dikirim ulang. Tiket kembali ke antrean Pending untuk diverifikasi ulang.');
     }
 
-    public function getSubItems(Request $request)
+    private function assetSubject(UserAsset $asset): string
     {
-        $subItems = SubItem::where('category_id', $request->category_id)->get(['id', 'name']);
-        return response()->json($subItems);
-    }
+        $subject = $asset->displayName();
 
-    public function getBrands(Request $request)
-    {
-        $brands = Brand::where('sub_item_id', $request->sub_item_id)->get(['id', 'name']);
-        return response()->json($brands);
+        if ($asset->location) {
+            $subject .= ' - '.$asset->location->name;
+        }
+
+        return mb_substr($subject, 0, 255);
     }
 }

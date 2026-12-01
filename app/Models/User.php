@@ -19,6 +19,7 @@ class User extends Authenticatable
         'phone',
         'technician_status',
         'is_active',
+        'theme',
         'email_verified_at',
     ];
 
@@ -49,6 +50,11 @@ class User extends Authenticatable
     public function replies(): HasMany
     {
         return $this->hasMany(Reply::class);
+    }
+
+    public function userAssets(): HasMany
+    {
+        return $this->hasMany(UserAsset::class);
     }
 
     public function isAdmin(): bool

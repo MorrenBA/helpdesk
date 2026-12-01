@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReportRequest;
 use App\Models\Ticket;
 use App\Services\PdfService;
+use App\Services\TicketTimeoutService;
 use Illuminate\Http\Request;
 
 class AdminTicketController extends Controller
@@ -25,7 +26,7 @@ class AdminTicketController extends Controller
 
     public function show(Ticket $ticket)
     {
-        $ticket->load('replies.user', 'user', 'category', 'subItem', 'brand', 'location', 'assignee');
+        $ticket->load('replies.user', 'user', 'category', 'subItem', 'brand', 'location', 'asset', 'assignee');
         
         $technicians = \App\Models\User::where('role', 'technician')->get();
 
@@ -59,8 +60,11 @@ class AdminTicketController extends Controller
         return PdfService::report($tickets, $periodLabel, $fileName);
     }
 
-    public function assign(Request $request, Ticket $ticket)
-    {
+    public function assign(
+        Request $request,
+        Ticket $ticket,
+        TicketTimeoutService $timeoutService,
+    ) {
         if ($ticket->assigned_to) {
             $current = $ticket->assignee->name ?? 'teknisi terpilih';
             return back()->with('error', 'Tiket ini sudah ditugaskan ke ' . $current . ' dan tidak dapat ditugaskan ulang.');
@@ -84,16 +88,22 @@ class AdminTicketController extends Controller
             return back()->with('error', 'Teknisi ' . $technician->name . ' sedang sibuk dan tidak dapat ditugaskan.');
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($ticket, $technician) {
+        \Illuminate\Support\Facades\DB::transaction(function () use (
+            $ticket,
+            $technician,
+            $timeoutService,
+        ) {
             $ticket->update([
                 'assigned_to' => $technician->id,
                 'status' => 'on_progress',
             ]);
 
+            $timeoutService->start($ticket);
+
             $technician->update(['technician_status' => 'on_progress']);
         });
 
-        return back()->with('success', 'Tiket ditugaskan ke teknisi ' . $technician->name . '. Status tiket kini On Progress dan teknisi menjadi Sibuk.');
+        return back()->with('success', 'Tiket ditugaskan ke ' . $technician->name . '. Timer respons dimulai.');
     }
 
     public function approve(Ticket $ticket)
@@ -102,6 +112,7 @@ class AdminTicketController extends Controller
             'status' => 'done',
             'waiting_approval' => false,
             'resolved_at' => now(),
+            'response_due_at' => null,
         ]);
 
         // Teknisi baru berstatus Ready jika tidak ada tiket aktif lain
@@ -139,6 +150,7 @@ class AdminTicketController extends Controller
                 'proof_attachment' => null,
                 'rejection_reason' => $request->rejection_reason,
                 'rejected_at' => now(),
+                'response_due_at' => null,
             ]);
 
             // Catat alasan penolakan ke log diskusi (internal: hanya admin & teknisi yang melihat).
