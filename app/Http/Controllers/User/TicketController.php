@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Models\SparePart;
+use App\Models\SubItem;
 use App\Models\Ticket;
 use App\Models\UserAsset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TicketController extends Controller
@@ -48,11 +51,13 @@ class TicketController extends Controller
             ->first();
 
         $hasActiveTicket = $activeTicket !== null;
+        $spareParts = $this->laptopSpareParts();
 
         return view('user.tickets.create', compact(
             'assets',
             'activeTicket',
             'hasActiveTicket',
+            'spareParts',
         ));
     }
 
@@ -68,11 +73,16 @@ class TicketController extends Controller
 
         $validated = $request->validate([
             'user_asset_id' => ['required', 'exists:user_assets,id'],
+            'damaged_spare_part_id' => [
+                'nullable',
+                Rule::exists('spare_parts', 'id')->where(fn ($q) => $q->where('is_active', true)),
+            ],
             'description' => 'required|string',
             'attachment' => 'nullable|image|mimes:jpeg,jpg,png|max:2048',
         ]);
 
         $asset = auth()->user()->userAssets()->active()
+            ->with('category', 'subItem')
             ->find($validated['user_asset_id']);
 
         if (! $asset) {
@@ -85,6 +95,22 @@ class TicketController extends Controller
             throw ValidationException::withMessages([
                 'user_asset_id' => 'Aset ini belum memiliki kategori. Hubungi admin untuk melengkapi data aset.',
             ]);
+        }
+
+        if (! $this->isLaptop($asset)) {
+            unset($validated['damaged_spare_part_id']);
+        } else {
+            $part = empty($validated['damaged_spare_part_id'])
+                ? null
+                : SparePart::active()->find($validated['damaged_spare_part_id']);
+
+            if (! $part || $part->sub_item_id !== $asset->sub_item_id) {
+                throw ValidationException::withMessages([
+                    'damaged_spare_part_id' => 'Pilih komponen yang rusak untuk laptop ini.',
+                ]);
+            }
+
+            $validated['damaged_part_name'] = $part->name;
         }
 
         $validated['user_asset_id'] = $asset->id;
@@ -115,7 +141,7 @@ class TicketController extends Controller
     {
         abort_if($ticket->user_id !== auth()->id(), 403);
 
-        $ticket->load('replies.user', 'category', 'subItem', 'brand', 'location', 'asset', 'assignee');
+        $ticket->load('replies.user', 'category', 'subItem', 'brand', 'location', 'asset', 'assignee', 'pendingSparePartRequest');
 
         return view('user.tickets.show', compact('ticket'));
     }
@@ -171,6 +197,25 @@ class TicketController extends Controller
         return redirect()
             ->route('user.tickets.show', $ticket)
             ->with('success', 'Bukti foto dikirim ulang. Tiket kembali ke antrean Pending untuk diverifikasi ulang.');
+    }
+
+    private function laptopSpareParts()
+    {
+        $laptop = SubItem::where('name', 'Laptop')
+            ->whereHas('category', fn ($q) => $q->where('name', 'Hardware'))
+            ->first();
+
+        if (! $laptop) {
+            return collect();
+        }
+
+        return SparePart::active()->where('sub_item_id', $laptop->id)->orderBy('name')->get();
+    }
+
+    private function isLaptop(UserAsset $asset): bool
+    {
+        return $asset->subItem?->name === 'Laptop'
+            && $asset->category?->name === 'Hardware';
     }
 
     private function assetSubject(UserAsset $asset): string

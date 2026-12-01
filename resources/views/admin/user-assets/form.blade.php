@@ -10,7 +10,7 @@
             <div class="mb-6" data-aos="fade-down">
                 <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-indigo-500/[0.12] px-3.5 py-1 text-[11px] font-semibold tracking-wide text-indigo-400 ring-1 ring-indigo-400/[0.2]">{{ $asset ? 'Edit Aset' : 'Pendaftaran Baru' }}</div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-gradient">{{ $asset ? 'Edit Aset Pengguna' : 'Daftarkan Aset Pengguna' }}</h1>
-                <p class="mt-2 text-sm text-white/40">Aset yang aktif akan otomatis tersedia saat pengguna membuat tiket.</p>
+                <p class="mt-2 text-sm text-white/40">Identitas aset dibuat otomatis dan langsung tersedia saat pengguna membuat tiket.</p>
             </div>
 
             <div class="glass-card rounded-2xl overflow-hidden" data-aos="fade-up">
@@ -37,8 +37,7 @@
                         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <div>
                                 <x-input-label for="type" value="Tipe Aset" />
-                                <select id="type" name="type" class="glass-select mt-1.5" x-model="type"
-                                        @change="type = $event.target.value" required>
+                                <select id="type" name="type" class="glass-select mt-1.5" required>
                                     @foreach(\App\Models\UserAsset::TYPE_LABELS as $value => $label)
                                         <option value="{{ $value }}" @selected(old('type', $asset?->type ?? \App\Models\UserAsset::TYPE_HARDWARE) === $value)>{{ $label }}</option>
                                     @endforeach
@@ -47,22 +46,15 @@
                             </div>
 
                             <div>
-                                <x-input-label for="identifier" value="Identitas Aset" />
-                                <x-text-input id="identifier" name="identifier" type="text" class="mt-1.5"
-                                              :value="old('identifier', $asset?->identifier)"
-                                              x-bind:placeholder="identifierLabel" />
-                                <p class="mt-1.5 text-xs text-slate-500" x-text="'Contoh: ' + identifierExample"></p>
+                                <x-input-label for="identifier" value="Identitas Aset (otomatis)" />
+                                <x-text-input id="identifier" name="identifier" type="text" class="mt-1.5 cursor-not-allowed"
+                                              :value="old('identifier', $identifier)" readonly />
+                                <p class="mt-1.5 text-xs text-slate-500">Nomor identitas dibuat otomatis dan tidak dapat diubah.</p>
                                 <x-input-error :messages="$errors->get('identifier')" class="mt-2" />
                             </div>
                         </div>
 
-                        <div>
-                            <x-input-label for="name" value="Nama Aset" />
-                            <x-text-input id="name" name="name" type="text" class="mt-1.5"
-                                          :value="old('name', $asset?->name)"
-                                           placeholder="contoh: Laptop ThinkPad X270 / Web Internal" required />
-                            <x-input-error :messages="$errors->get('name')" class="mt-2" />
-                        </div>
+                        <p class="-mt-3 text-xs text-slate-500">Nama aset diisi otomatis dari sub kategori dan merek yang dipilih.</p>
 
                         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <div>
@@ -80,6 +72,7 @@
                             <div>
                                 <x-input-label for="sub_item_id" value="Sub Kategori" />
                                 <select id="sub_item_id" name="sub_item_id" class="glass-select mt-1.5"
+                                        x-model="selectedSubItem" @change="onSubItemChange"
                                         :disabled="!selectedCategory">
                                     <option value="" x-text="selectedCategory ? '-- Pilih Sub Kategori --' : '-- Pilih Kategori Dulu --'"></option>
                                     <template x-for="item in subItems" :key="item.id">
@@ -92,8 +85,8 @@
                             <div>
                                 <x-input-label for="brand_id" value="Merek / Versi" />
                                 <select id="brand_id" name="brand_id" class="glass-select mt-1.5"
-                                        :disabled="!subItems.length">
-                                    <option value="" x-text="subItems.length ? '-- Pilih Merek / Versi --' : '-- Pilih Sub Kategori Dulu --'"></option>
+                                        :disabled="!selectedSubItem || !brands.length">
+                                    <option value="" x-text="!selectedSubItem ? '-- Pilih Sub Kategori Dulu --' : (brands.length ? '-- Pilih Merek / Versi --' : '-- Tidak Ada Merek --')"></option>
                                     <template x-for="item in brands" :key="item.id">
                                         <option :value="item.id" x-text="item.name"></option>
                                     </template>
@@ -120,13 +113,6 @@
                             <x-input-error :messages="$errors->get('notes')" class="mt-2" />
                         </div>
 
-                        <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-white/[0.03] px-4 py-3 ring-1 ring-white/[0.06]">
-                            <input type="checkbox" name="is_active" value="1"
-                                   @checked(old('is_active', $asset ? $asset->is_active : true))
-                                   class="h-4 w-4 rounded border-white/20 bg-white/5 text-indigo-500 focus:ring-indigo-400" />
-                            <span class="text-sm text-slate-300">Aset aktif (bisa dipilih saat membuat tiket)</span>
-                        </label>
-
                         <div class="flex items-center justify-between border-t border-white/[0.06] pt-6">
                             <a href="{{ route('admin.user-assets.index') }}" class="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-5 py-2.5 text-sm font-medium text-slate-300 transition-all duration-200 hover:bg-white/[0.06] hover:text-white">
                                 Batal
@@ -144,35 +130,20 @@
     <script>
         function assetForm() {
             return {
-                type: @json(old('type', $asset?->type ?? \App\Models\UserAsset::TYPE_HARDWARE)),
                 selectedCategory: @json(old('category_id', $asset?->category_id)),
+                selectedSubItem: @json(old('sub_item_id', $asset?->sub_item_id)),
                 subItems: [],
                 brands: [],
 
-                get identifierLabel() {
-                    return {
-                        hardware: 'Nomor Serial',
-                        software: 'Lisensi / Versi',
-                    }[this.type] ?? 'Identitas Aset';
-                },
-
-                get identifierExample() {
-                    return {
-                        hardware: 'PF-3XYZ98 / 5CGX1234',
-                        software: 'WEB-INTERNAL-001',
-                    }[this.type] ?? '';
-                },
-
                 async init() {
-                    const subItemId = @json(old('sub_item_id', $asset?->sub_item_id));
                     const brandId = @json(old('brand_id', $asset?->brand_id));
 
                     if (this.selectedCategory) {
                         await this.loadSubItems(this.selectedCategory);
                     }
-                    if (subItemId) {
-                        document.getElementById('sub_item_id').value = subItemId;
-                        await this.loadBrands(subItemId);
+                    if (this.selectedSubItem) {
+                        document.getElementById('sub_item_id').value = this.selectedSubItem;
+                        await this.loadBrands(this.selectedSubItem);
                     }
                     if (brandId) {
                         document.getElementById('brand_id').value = brandId;
@@ -182,7 +153,7 @@
                 onCategoryChange() {
                     this.subItems = [];
                     this.brands = [];
-                    document.getElementById('sub_item_id').value = '';
+                    this.selectedSubItem = '';
                     document.getElementById('brand_id').value = '';
 
                     if (this.selectedCategory) {
@@ -190,14 +161,18 @@
                     }
                 },
 
+                onSubItemChange() {
+                    this.brands = [];
+                    document.getElementById('brand_id').value = '';
+
+                    if (this.selectedSubItem) {
+                        this.loadBrands(this.selectedSubItem);
+                    }
+                },
+
                 async loadSubItems(categoryId) {
                     const res = await fetch(`{{ route('admin.user-assets.sub-items') }}?category_id=${categoryId}`);
                     this.subItems = await res.json();
-
-                    const subItemId = document.getElementById('sub_item_id').value;
-                    if (subItemId) {
-                        await this.loadBrands(subItemId);
-                    }
                 },
 
                 async loadBrands(subItemId) {

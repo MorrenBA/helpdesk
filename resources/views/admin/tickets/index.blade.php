@@ -67,6 +67,17 @@
                         <span class="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-500/25 px-1.5 text-[10px] font-bold text-amber-200 ring-1 ring-amber-400/30">{{ $validationCount }}</span>
                     @endif
                 </a>
+                <a href="{{ route('admin.tickets.index', ['filter' => 'spare_part']) }}"
+                   class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all duration-200
+                          {{ $currentFilter === 'spare_part'
+                              ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white ring-1 ring-violet-400/40 shadow-lg shadow-violet-500/25'
+                              : 'bg-white/[0.03] text-slate-400 ring-1 ring-white/[0.08] hover:bg-white/[0.06] hover:text-white hover:ring-white/[0.15]' }}">
+                    <span class="h-1.5 w-1.5 rounded-full bg-violet-400"></span>
+                    Spare Part Pending
+                    @if($sparePartCount > 0)
+                        <span class="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-violet-500/25 px-1.5 text-[10px] font-bold text-violet-200 ring-1 ring-violet-400/30">{{ $sparePartCount }}</span>
+                    @endif
+                </a>
             </div>
 
             {{-- Table --}}
@@ -133,6 +144,11 @@
                                         @if($ticket->waiting_approval)
                                             <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-amber-500/[0.15] text-amber-300 ring-1 ring-amber-400/25">
                                                 Menunggu Validasi
+                                            </span>
+                                        @endif
+                                        @if($ticket->pendingSparePartRequest)
+                                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-violet-500/[0.15] text-violet-300 ring-1 ring-violet-400/25">
+                                                Spare Part Pending
                                             </span>
                                         @endif
                                     </div>

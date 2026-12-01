@@ -5,11 +5,15 @@ use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\SparePartController;
 use App\Http\Controllers\Admin\SubItemController;
 use App\Http\Controllers\Admin\TechnicianController;
+use App\Http\Controllers\Admin\TicketSparePartController;
 use App\Http\Controllers\Admin\UserAssetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Technician\SparePartRequestController;
+use App\Http\Controllers\Technician\TechnicianTicketController;
 use App\Http\Controllers\ThemeController;
 use App\Http\Controllers\User\TicketController;
 use Illuminate\Support\Facades\Route;
@@ -62,6 +66,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/tickets/{ticket}/reply', [AdminTicketController::class, 'reply'])->middleware('throttle:reply')->name('tickets.reply');
         Route::post('/tickets/{ticket}/approve', [AdminTicketController::class, 'approve'])->middleware('throttle:admin-action')->name('tickets.approve');
         Route::post('/tickets/{ticket}/reject', [AdminTicketController::class, 'reject'])->middleware('throttle:admin-action')->name('tickets.reject');
+        Route::post('/tickets/{ticket}/spare-parts/{sparePartRequest}/approve', [TicketSparePartController::class, 'approve'])->middleware('throttle:admin-action')->name('tickets.spare-parts.approve');
+        Route::post('/tickets/{ticket}/spare-parts/{sparePartRequest}/reject', [TicketSparePartController::class, 'reject'])->middleware('throttle:admin-action')->name('tickets.spare-parts.reject');
 
         Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
         Route::get('categories/create', [CategoryController::class, 'create'])->name('categories.create');
@@ -104,6 +110,13 @@ Route::middleware('auth')->group(function () {
             ->middleware('throttle:admin-crud')
             ->name('user-assets.destroy');
 
+        Route::get('spare-parts', [SparePartController::class, 'index'])->name('spare-parts.index');
+        Route::get('spare-parts/create', [SparePartController::class, 'create'])->name('spare-parts.create');
+        Route::post('spare-parts', [SparePartController::class, 'store'])->middleware('throttle:admin-crud')->name('spare-parts.store');
+        Route::get('spare-parts/{spare_part}/edit', [SparePartController::class, 'edit'])->name('spare-parts.edit');
+        Route::put('spare-parts/{spare_part}', [SparePartController::class, 'update'])->middleware('throttle:admin-crud')->name('spare-parts.update');
+        Route::delete('spare-parts/{spare_part}', [SparePartController::class, 'destroy'])->middleware('throttle:admin-crud')->name('spare-parts.destroy');
+
         Route::get('locations', [LocationController::class, 'index'])->name('locations.index');
         Route::get('locations/create', [LocationController::class, 'create'])->name('locations.create');
         Route::post('locations', [LocationController::class, 'store'])->middleware('throttle:admin-crud')->name('locations.store');
@@ -121,11 +134,12 @@ Route::middleware('auth')->group(function () {
 
     // ===== ROUTE KHUSUS TEKNISI =====
     Route::middleware('role:technician')->prefix('technician')->name('technician.')->group(function () {
-        Route::get('/tickets', [\App\Http\Controllers\Technician\TechnicianTicketController::class, 'index'])->name('tickets.index');
-        Route::get('/tickets/{ticket}', [\App\Http\Controllers\Technician\TechnicianTicketController::class, 'show'])->name('tickets.show');
-        Route::post('/tickets/{ticket}/start', [\App\Http\Controllers\Technician\TechnicianTicketController::class, 'start'])->middleware('throttle:technician-action')->name('tickets.start');
-        Route::post('/tickets/{ticket}/resolve', [\App\Http\Controllers\Technician\TechnicianTicketController::class, 'resolve'])->middleware('throttle:technician-action')->name('tickets.resolve');
-        Route::post('/tickets/{ticket}/reply', [\App\Http\Controllers\Technician\TechnicianTicketController::class, 'reply'])->middleware('throttle:reply')->name('tickets.reply');
+        Route::get('/tickets', [TechnicianTicketController::class, 'index'])->name('tickets.index');
+        Route::get('/tickets/{ticket}', [TechnicianTicketController::class, 'show'])->name('tickets.show');
+        Route::post('/tickets/{ticket}/spare-parts', [SparePartRequestController::class, 'store'])->middleware('throttle:technician-action')->name('tickets.spare-parts.store');
+        Route::post('/tickets/{ticket}/start', [TechnicianTicketController::class, 'start'])->middleware('throttle:technician-action')->name('tickets.start');
+        Route::post('/tickets/{ticket}/resolve', [TechnicianTicketController::class, 'resolve'])->middleware('throttle:technician-action')->name('tickets.resolve');
+        Route::post('/tickets/{ticket}/reply', [TechnicianTicketController::class, 'reply'])->middleware('throttle:reply')->name('tickets.reply');
     });
 });
 

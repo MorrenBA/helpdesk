@@ -7,6 +7,7 @@
         $actionCount = \App\Models\Ticket::where(function ($q) {
             $q->where('status', 'pending')->orWhere('waiting_approval', true);
         })->count();
+        $actionCount += \App\Models\SparePartRequest::where('status', \App\Models\SparePartRequest::STATUS_PENDING)->count();
     }
 
     $iconTicket = '<svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z"/></svg>';
@@ -17,6 +18,7 @@
     $iconLocation = '<svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>';
     $iconTechnician = '<svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>';
     $iconAsset = '<svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25h6m-9 3h12a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0018 4.5H6a2.25 2.25 0 00-2.25 2.25v11.25A2.25 2.25 0 006 20.25z"/></svg>';
+    $iconSparePart = '<svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17A5.25 5.25 0 105.83 9.58l8.49 8.49a2.25 2.25 0 003.182-3.182l-6.081-6.081a1.5 1.5 0 012.121-2.121l6.081 6.081a5.25 5.25 0 01-7.425 7.425L3.71 11.7a1.5 1.5 0 012.121-2.121l5.589 5.59z"/></svg>';
 
     $iconSettings = '<svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8.25a3.75 3.75 0 100 7.5 3.75 3.75 0 000-7.5zM19.5 12c0-.38-.04-.77-.11-1.15l1.5-1.17-1.5-2.6-1.78.7a7.5 7.5 0 00-1.99-1.15L15.3 4.5h-3l-.44 1.88a7.5 7.5 0 00-1.99 1.15l-1.78-.7-1.5 2.6 1.5 1.17a7.5 7.5 0 000 2.3l-1.5 1.17 1.5 2.6 1.78-.7a7.5 7.5 0 001.99 1.15l.44 1.88h3l.44-1.88a7.5 7.5 0 001.99-1.15l1.78.7 1.5-2.6-1.5-1.17c.07-.38.11-.77.11-1.15z"/></svg>';
 
@@ -40,6 +42,7 @@
                 ['label' => 'Merek', 'route' => 'admin.brands.index', 'active' => 'admin.brands.*', 'icon' => $iconBrand],
                 ['label' => 'Lokasi', 'route' => 'admin.locations.index', 'active' => 'admin.locations.*', 'icon' => $iconLocation],
                 ['label' => 'Aset User', 'route' => 'admin.user-assets.index', 'active' => 'admin.user-assets.*', 'icon' => $iconAsset],
+                ['label' => 'Spare Part', 'route' => 'admin.spare-parts.index', 'active' => 'admin.spare-parts.*', 'icon' => $iconSparePart],
                 ['label' => 'Teknisi', 'route' => 'admin.technicians.index', 'active' => 'admin.technicians.*', 'icon' => $iconTechnician],
                 ['label' => 'Pengaturan', 'route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'icon' => $iconSettings],
             ],

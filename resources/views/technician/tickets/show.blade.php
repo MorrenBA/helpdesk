@@ -1,5 +1,5 @@
 <x-app-layout>
-    <div class="relative min-h-screen py-8">
+    <div class="relative min-h-screen py-8" x-data="{ sparePartModal: false }">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
 
             {{-- Alerts --}}
@@ -130,6 +130,16 @@
                                     </dd>
                                 </div>
 
+                                @if($ticket->damaged_part_name)
+                                    <div class="rounded-xl bg-amber-500/[0.06] px-3.5 py-3 ring-1 ring-amber-400/20">
+                                        <dt class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-amber-300/80">
+                                            <svg class="h-3 w-3 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.42 15.17A5.25 5.25 0 105.83 9.58l8.49 8.49a2.25 2.25 0 003.182-3.182l-6.081-6.081a1.5 1.5 0 012.121-2.121l6.081 6.081a5.25 5.25 0 01-7.425 7.425L3.71 11.7a1.5 1.5 0 012.121-2.121l5.589 5.59z"/></svg>
+                                            Komponen Rusak
+                                        </dt>
+                                        <dd class="mt-1 text-sm font-semibold text-amber-200">{{ $ticket->damaged_part_name }}</dd>
+                                    </div>
+                                @endif
+
                                 <div class="rounded-xl bg-white/[0.03] px-3.5 py-3 ring-1 ring-white/[0.06]">
                                     <dt class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
                                         <svg class="h-3 w-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
@@ -154,7 +164,6 @@
                                     <dd class="mt-1 text-sm font-medium text-slate-200">{{ $ticket->created_at->format('d M Y, H:i') }}</dd>
                                 </div>
                              </dl>
-                             <x-ticket-asset :ticket="$ticket" />
                          </div>
 
                          {{-- Right: description --}}
@@ -200,14 +209,78 @@
                                     Menunggu validasi admin
                                 </p>
                             @elseif($ticket->status == 'on_progress' && !$ticket->started_at)
-                                <form action="{{ route('technician.tickets.start', $ticket) }}" method="POST">
-                                    @csrf
-                                    <button onclick="return confirm('Mulai kerjakan tiket ini? Tanggal & jam mulai akan tercatat otomatis.')"
-                                        class="btn-glow w-full mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-amber-500/20 ring-1 ring-amber-400/20 transition-all duration-200 hover:from-amber-400 hover:to-orange-400 active:scale-[0.97]">
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                        Mulai Pengerjaan
-                                    </button>
-                                </form>
+                                @if($ticket->requiresSparePart() && $ticket->pendingSparePartRequest)
+                                    <div class="mt-2 rounded-xl bg-violet-500/[0.08] p-3 ring-1 ring-violet-400/20">
+                                        <p class="text-sm font-semibold text-violet-200">Menunggu persetujuan admin</p>
+                                        <p class="mt-1 text-xs text-slate-400">
+                                            {{ $ticket->pendingSparePartRequest->sparePart?->name }}
+                                            ({{ $ticket->pendingSparePartRequest->quantity }}) sudah diajukan.
+                                        </p>
+                                    </div>
+                                @else
+                                    @if($ticket->requiresSparePart() && $ticket->sparePartRequests()->first()?->isRejected())
+                                        <p class="mb-2 rounded-lg bg-rose-500/[0.08] px-3 py-2 text-xs font-medium text-rose-300 ring-1 ring-rose-400/20">
+                                            Permintaan sebelumnya ditolak: {{ $ticket->sparePartRequests()->first()->rejection_reason }}
+                                        </p>
+                                    @endif
+                                    @if($ticket->requiresSparePart())
+                                        <button type="button" @click="sparePartModal = true"
+                                            class="btn-glow w-full mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-amber-500/20 ring-1 ring-amber-400/20 transition-all duration-200 hover:from-amber-400 hover:to-orange-400 active:scale-[0.97]">
+                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                            {{ $ticket->sparePartRequests()->exists() ? 'Ajukan Ulang Spare Part' : 'Mulai Pengerjaan' }}
+                                        </button>
+
+                                        <div x-teleport="body" x-show="sparePartModal" x-transition.opacity
+                                             @click.self="sparePartModal = false" x-cloak
+                                             class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm">
+                                            <div class="glass-card w-full max-w-lg rounded-2xl p-6" @click.stop>
+                                                <div class="mb-5 flex items-start justify-between gap-4">
+                                                    <div>
+                                                        <h3 class="text-lg font-bold text-white">Ambil Spare Part</h3>
+                                                        <p class="mt-1 text-xs text-slate-400">Komponen rusak: {{ $ticket->damaged_part_name }}</p>
+                                                    </div>
+                                                    <button type="button" @click="sparePartModal = false" class="rounded-lg p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-white">
+                                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                                    </button>
+                                                </div>
+                                                <form method="POST" action="{{ route('technician.tickets.spare-parts.store', $ticket) }}" class="space-y-4">
+                                                    @csrf
+                                                    <div>
+                                                        <label for="spare_part_id" class="mb-1.5 block text-sm font-semibold text-slate-200">Spare Part</label>
+                                                        <select id="spare_part_id" name="spare_part_id" class="glass-select mt-1.5" required>
+                                                            <option value="" class="bg-[#0d1526]">-- Pilih Spare Part --</option>
+                                                            @foreach($spareParts as $part)
+                                                                <option value="{{ $part->id }}" @selected(old('spare_part_id') == $part->id) class="bg-[#0d1526]">{{ $part->name }} (stok: {{ $part->stock }})</option>
+                                                            @endforeach
+                                                        </select>
+                                                        @error('spare_part_id')<p class="mt-2 text-xs text-rose-400">{{ $message }}</p>@enderror
+                                                    </div>
+                                                    <div>
+                                                        <label for="quantity" class="mb-1.5 block text-sm font-semibold text-slate-200">Jumlah</label>
+                                                        <x-text-input id="quantity" name="quantity" type="number" min="1" max="100" class="mt-1.5" :value="old('quantity', 1)" required />
+                                                        @error('quantity')<p class="mt-2 text-xs text-rose-400">{{ $message }}</p>@enderror
+                                                    </div>
+                                                    <div>
+                                                        <label for="note" class="mb-1.5 block text-sm font-semibold text-slate-200">Catatan (opsional)</label>
+                                                        <textarea id="note" name="note" rows="3" class="glass-input resize-none" maxlength="500">{{ old('note') }}</textarea>
+                                                    </div>
+                                                    <button type="submit" class="btn-glow w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-amber-500/20 ring-1 ring-amber-400/20 transition-all duration-200 hover:from-amber-400 hover:to-orange-400 active:scale-[0.97]">
+                                                        Kirim ke Admin
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    @else
+                                        <form action="{{ route('technician.tickets.start', $ticket) }}" method="POST">
+                                            @csrf
+                                            <button onclick="return confirm('Mulai kerjakan tiket ini? Tanggal & jam mulai akan tercatat otomatis.')"
+                                                class="btn-glow w-full mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-amber-500/20 ring-1 ring-amber-400/20 transition-all duration-200 hover:from-amber-400 hover:to-orange-400 active:scale-[0.97]">
+                                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                                Mulai Pengerjaan
+                                            </button>
+                                        </form>
+                                    @endif
+                                @endif
                             @elseif($ticket->status == 'on_progress')
                                 <p class="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-300">
                                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>

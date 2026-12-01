@@ -15,7 +15,7 @@
                 <div>
                     <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-indigo-500/[0.12] px-3.5 py-1 text-[11px] font-semibold tracking-wide text-indigo-400 ring-1 ring-indigo-400/[0.2]">Admin Panel</div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-gradient">Aset Pengguna</h1>
-                    <p class="mt-2 text-sm text-white/40">Daftarkan perangkat, software, jaringan, atau akun milik user agar tiket langsung terisi.</p>
+                        <p class="mt-2 text-sm text-white/40">Daftarkan laptop, keyboard, atau software Web milik user agar tiket langsung terisi.</p>
                 </div>
                 <a href="{{ route('admin.user-assets.create') }}" class="btn-glow btn-shine btn-scale inline-flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 text-sm font-semibold tracking-wide text-white shadow-lg shadow-indigo-500/25 ring-1 ring-indigo-400/20 transition-all duration-200 hover:from-indigo-500 hover:to-violet-500">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>

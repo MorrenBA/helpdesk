@@ -24,6 +24,18 @@ class TicketTimeoutService
         }
     }
 
+    public function resume(Ticket $ticket): void
+    {
+        if ($ticket->status !== 'on_progress' || $ticket->started_at) {
+            return;
+        }
+
+        $ticket->update([
+            'assigned_at' => now(),
+            'response_due_at' => now()->addMinutes(Setting::assignmentTimeoutMinutes()),
+        ]);
+    }
+
     public function expireOverdue(): int
     {
         $now = now();

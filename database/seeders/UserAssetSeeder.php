@@ -39,7 +39,7 @@ class UserAssetSeeder extends Seeder
             'identifier' => 'THINK-X270-001',
         ], [
             'type' => UserAsset::TYPE_HARDWARE,
-            'name' => 'Laptop ThinkPad X270',
+            'name' => 'Laptop ThinkPad',
             'category_id' => $hardware?->id,
             'sub_item_id' => $laptop?->id,
             'brand_id' => $thinkpad?->id,
@@ -53,7 +53,7 @@ class UserAssetSeeder extends Seeder
             'identifier' => 'WEB-INTERNAL-001',
         ], [
             'type' => UserAsset::TYPE_SOFTWARE,
-            'name' => 'Web Internal',
+            'name' => 'Web',
             'category_id' => $software?->id,
             'sub_item_id' => $web?->id,
             'brand_id' => null,

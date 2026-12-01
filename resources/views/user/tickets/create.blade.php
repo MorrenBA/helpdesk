@@ -93,6 +93,14 @@
                     'type_label' => $asset->typeLabel(),
                     'identifier_label' => $asset->identifierLabel(),
                     'location_name' => $asset->location?->name,
+                    'sub_item_id' => $asset->sub_item_id,
+                    'sub_item_name' => $asset->subItem?->name,
+                    'category_name' => $asset->category?->name,
+                ])->values()->all();
+                $sparePartsPayload = $spareParts->map(fn ($part) => [
+                    'id' => $part->id,
+                    'name' => $part->name,
+                    'sub_item_id' => $part->sub_item_id,
                 ])->values()->all();
             @endphp
 
@@ -144,13 +152,13 @@
                             <div class="space-y-2.5">
                                 @foreach($assets as $asset)
                                     <label class="flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3.5 ring-1 transition-all duration-200 hover:border-indigo-400/40 hover:bg-indigo-500/[0.05]"
-                                           :class="selectedAssetId == {{ $asset->id }} && !useFallback
-                                               ? 'border-indigo-400/50 bg-indigo-500/[0.08] ring-indigo-400/30'
-                                               : 'border-white/[0.08] bg-white/[0.02] ring-white/[0.06]'">
+                                           :class="selectedAssetId == {{ $asset->id }}
+                                                ? 'border-indigo-400/50 bg-indigo-500/[0.08] ring-indigo-400/30'
+                                                : 'border-white/[0.08] bg-white/[0.02] ring-white/[0.06]'">
                                         <input type="radio" name="user_asset_id" value="{{ $asset->id }}"
                                                class="mt-0.5 h-4 w-4 shrink-0 border-white/20 bg-white/5 text-indigo-500 focus:ring-indigo-400"
-                                                x-model="selectedAssetId"
-                                                @change="syncAssetSubject()"
+                                                 x-model="selectedAssetId"
+                                                 @change="syncAssetSubject(); damagedSparePartId = ''"
                                                 required
                                                 @checked(old('user_asset_id', $assets->count() === 1 ? $assets->first()->id : null) == $asset->id)>
                                         <span class="min-w-0 flex-1">
@@ -159,6 +167,11 @@
                                                 <span class="rounded-md bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 ring-1 ring-white/[0.08]">{{ $asset->typeLabel() }}</span>
                                             </span>
                                             <span class="mt-1 block truncate font-mono text-[11px] text-slate-500">{{ $asset->identifier ? $asset->identifierLabel().': '.$asset->identifier : $asset->identifierLabel().': -' }}</span>
+                                            @if($asset->subItem || $asset->brand)
+                                                <span class="mt-0.5 block text-[11px] text-slate-500">
+                                                    {{ $asset->subItem?->name ?? '-' }}{{ $asset->brand ? ' · '.$asset->brand->name : '' }}
+                                                </span>
+                                            @endif
                                             @if($asset->location)
                                                 <span class="mt-0.5 block text-[11px] text-slate-500">{{ $asset->location->name }}</span>
                                             @endif
@@ -169,6 +182,21 @@
                         @endif
 
                         <x-input-error :messages="$errors->get('user_asset_id')" class="mt-2" />
+                    </div>
+
+                    <div class="mb-6" x-show="needsSparePart" x-transition x-cloak>
+                        <label for="damaged_spare_part_id" class="mb-1.5 block text-sm font-semibold text-slate-200">
+                            Komponen yang Rusak <span class="text-rose-400">*</span>
+                        </label>
+                        <select id="damaged_spare_part_id" name="damaged_spare_part_id" class="glass-select"
+                                x-model="damagedSparePartId" :required="needsSparePart">
+                            <option value="" class="bg-[#0d1526]">-- Pilih Komponen --</option>
+                            <template x-for="part in availableSpareParts" :key="part.id">
+                                <option :value="part.id" x-text="part.name" class="bg-[#0d1526]"></option>
+                            </template>
+                        </select>
+                        <p class="mt-1.5 text-xs text-slate-500">Komponen ini akan diminta teknisi ke admin sebelum pengerjaan dimulai.</p>
+                        <x-input-error :messages="$errors->get('damaged_spare_part_id')" class="mt-2" />
                     </div>
 
                     {{-- Subjek (dihasilkan otomatis dari aset) --}}
@@ -260,37 +288,56 @@
 
                 </form>
             </div>
+
+            @if(!$hasActiveTicket)
+                <script>
+                    function ticketForm() {
+                        return {
+                            assets: @json($assetPayload),
+                            spareParts: @json($sparePartsPayload),
+                            selectedAssetId: @json(old('user_asset_id', $assets->count() === 1 ? $assets->first()->id : null)),
+                            damagedSparePartId: @json(old('damaged_spare_part_id')),
+                            subject: '',
+
+                            get selectedAsset() {
+                                return this.assets.find(asset => String(asset.id) === String(this.selectedAssetId));
+                            },
+
+                            get needsSparePart() {
+                                return Boolean(this.selectedAsset
+                                    && this.selectedAsset.category_name === 'Hardware'
+                                    && this.selectedAsset.sub_item_name === 'Laptop');
+                            },
+
+                            get availableSpareParts() {
+                                if (! this.needsSparePart) {
+                                    return [];
+                                }
+
+                                return this.spareParts.filter(part =>
+                                    String(part.sub_item_id) === String(this.selectedAsset.sub_item_id));
+                            },
+
+                            init() {
+                                this.syncAssetSubject();
+                            },
+
+                            syncAssetSubject() {
+                                if (! this.selectedAsset) {
+                                    this.subject = '';
+                                    return;
+                                }
+
+                                const asset = this.selectedAsset;
+                                this.subject = asset.name
+                                    + (asset.identifier ? ' [' + asset.identifier + ']' : '')
+                                    + (asset.location_name ? ' - ' + asset.location_name : '');
+                            }
+                        }
+                    }
+                </script>
+            @endif
             @endif
         </div>
     </div>
-
-    <script>
-        function ticketForm() {
-            return {
-                assets: @json($assetPayload),
-                selectedAssetId: @json(old('user_asset_id', $assets->count() === 1 ? $assets->first()->id : null)),
-                subject: '',
-
-                get selectedAsset() {
-                    return this.assets.find(asset => String(asset.id) === String(this.selectedAssetId));
-                },
-
-                init() {
-                    this.syncAssetSubject();
-                },
-
-                syncAssetSubject() {
-                    if (! this.selectedAsset) {
-                        this.subject = '';
-                        return;
-                    }
-
-                    const asset = this.selectedAsset;
-                    this.subject = asset.name
-                        + (asset.identifier ? ' [' + asset.identifier + ']' : '')
-                        + (asset.location_name ? ' - ' + asset.location_name : '');
-                }
-            }
-        }
-    </script>
 </x-app-layout>

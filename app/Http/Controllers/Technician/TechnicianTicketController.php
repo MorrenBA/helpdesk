@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Technician;
 
 use App\Http\Controllers\Controller;
+use App\Models\SparePart;
 use App\Models\Ticket;
 use App\Services\TicketTimeoutService;
 use Illuminate\Http\Request;
@@ -26,9 +27,25 @@ class TechnicianTicketController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $ticket->load('replies.user', 'user', 'category', 'subItem', 'brand', 'location', 'asset');
+        $ticket->load(
+            'replies.user',
+            'user',
+            'category',
+            'subItem',
+            'brand',
+            'location',
+            'asset',
+            'sparePartRequests.sparePart',
+            'pendingSparePartRequest.sparePart',
+            'approvedSparePartRequest.sparePart',
+        );
 
-        return view('technician.tickets.show', compact('ticket'));
+        $spareParts = SparePart::active()
+            ->where('sub_item_id', $ticket->sub_item_id)
+            ->orderBy('name')
+            ->get();
+
+        return view('technician.tickets.show', compact('ticket', 'spareParts'));
     }
 
     public function start(Ticket $ticket, TicketTimeoutService $timeoutService)
@@ -47,6 +64,16 @@ class TechnicianTicketController extends Controller
 
         if ($ticket->started_at) {
             return back()->with('error', 'Pengerjaan tiket ini sudah dimulai sebelumnya.');
+        }
+
+        if ($ticket->requiresSparePart()) {
+            if ($ticket->sparePartRequests()->pending()->exists()) {
+                return back()->with('error', 'Permintaan spare part masih menunggu persetujuan admin.');
+            }
+
+            if (! $ticket->sparePartRequests()->approved()->exists()) {
+                return back()->with('error', 'Ajukan spare part terlebih dahulu sebelum memulai pengerjaan.');
+            }
         }
 
         $ticket->update([

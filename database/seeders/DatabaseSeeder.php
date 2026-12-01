@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             CategorySeeder::class,
             CascadeDataSeeder::class,
+            SparePartSeeder::class,
             UserAssetSeeder::class,
         ]);
     }

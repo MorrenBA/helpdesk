@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Location;
+use App\Models\SparePart;
 use App\Models\SubItem;
 use App\Models\Ticket;
 use App\Models\User;
@@ -51,6 +52,16 @@ class UserAssetTest extends TestCase
         ], $attributes));
     }
 
+    private function makeSparePart(UserAsset $asset): SparePart
+    {
+        return SparePart::create([
+            'sub_item_id' => $asset->sub_item_id,
+            'name' => 'Harddisk',
+            'stock' => 10,
+            'is_active' => true,
+        ]);
+    }
+
     public function test_admin_can_register_asset_for_user(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -62,21 +73,72 @@ class UserAssetTest extends TestCase
                 'user_id' => $user->id,
                 'type' => UserAsset::TYPE_HARDWARE,
                 'name' => 'Laptop ThinkPad X270',
-                'identifier' => 'THINK-X270-001',
                 'category_id' => $catalog['category']->id,
                 'sub_item_id' => $catalog['subItem']->id,
                 'brand_id' => $catalog['brand']->id,
                 'location_id' => $catalog['location']->id,
-                'is_active' => 1,
             ])
             ->assertRedirect(route('admin.user-assets.index'))
             ->assertSessionHas('success');
 
-        $this->assertDatabaseHas('user_assets', [
-            'user_id' => $user->id,
-            'identifier' => 'THINK-X270-001',
-            'is_active' => true,
+        $asset = UserAsset::firstOrFail();
+        $this->assertSame($user->id, $asset->user_id);
+        $this->assertSame('Laptop ThinkPad', $asset->name);
+        $this->assertMatchesRegularExpression('/^AST-[A-Z0-9]{8}$/', $asset->identifier);
+        $this->assertTrue($asset->is_active);
+    }
+
+    public function test_updating_asset_regenerates_name_from_taxonomy(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $user = $this->makeUser();
+        $asset = $this->makeAsset($user);
+        $newBrand = Brand::create([
+            'sub_item_id' => $asset->sub_item_id,
+            'name' => 'ASUS',
         ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.user-assets.update', $asset), [
+                'user_id' => $user->id,
+                'type' => UserAsset::TYPE_HARDWARE,
+                'category_id' => $asset->category_id,
+                'sub_item_id' => $asset->sub_item_id,
+                'brand_id' => $newBrand->id,
+                'location_id' => $asset->location_id,
+            ])
+            ->assertRedirect(route('admin.user-assets.index'));
+
+        $this->assertSame('Laptop ASUS', $asset->fresh()->name);
+    }
+
+    public function test_admin_asset_form_prefills_readonly_identifier_without_active_toggle(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.user-assets.create'))
+            ->assertOk()
+            ->assertSee('Identitas Aset (otomatis)')
+            ->assertSee('Nama aset diisi otomatis')
+            ->assertSee('readonly', false)
+            ->assertSee('onSubItemChange')
+            ->assertDontSee('name="name"')
+            ->assertDontSee('Aset aktif (bisa dipilih saat membuat tiket)');
+    }
+
+    public function test_admin_brand_endpoint_returns_brands_for_selected_sub_item(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $catalog = $this->catalog();
+
+        $this->actingAs($admin)
+            ->get(route('admin.user-assets.brands', ['sub_item_id' => $catalog['subItem']->id]))
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $catalog['brand']->id,
+                'name' => 'ThinkPad',
+            ]);
     }
 
     public function test_create_page_shows_registered_asset(): void
@@ -117,14 +179,37 @@ class UserAssetTest extends TestCase
             ->assertDontSee('Kirim Tiket');
     }
 
-    public function test_ticket_from_registered_asset_skips_cascade_selection(): void
+    public function test_create_page_with_active_ticket_does_not_render_asset_form_script(): void
     {
         $user = $this->makeUser();
         $asset = $this->makeAsset($user);
+        $part = $this->makeSparePart($asset);
 
         $this->actingAs($user)
             ->post(route('user.tickets.store'), [
                 'user_asset_id' => $asset->id,
+                'damaged_spare_part_id' => $part->id,
+                'description' => 'Layar berkedip saat dinyalakan.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($user)
+            ->get(route('user.tickets.create'))
+            ->assertOk()
+            ->assertSee('Anda memiliki tiket yang sedang diproses')
+            ->assertDontSee('function ticketForm()');
+    }
+
+    public function test_ticket_from_registered_asset_skips_cascade_selection(): void
+    {
+        $user = $this->makeUser();
+        $asset = $this->makeAsset($user);
+        $part = $this->makeSparePart($asset);
+
+        $this->actingAs($user)
+            ->post(route('user.tickets.store'), [
+                'user_asset_id' => $asset->id,
+                'damaged_spare_part_id' => $part->id,
                 'description' => 'Layar berkedip saat dinyalakan.',
             ])
             ->assertRedirect();
@@ -136,6 +221,32 @@ class UserAssetTest extends TestCase
         $this->assertSame($asset->category_id, $ticket->category_id);
         $this->assertStringContainsString('Laptop ThinkPad X270', $ticket->subject);
         $this->assertStringContainsString('THINK-X270-001', $ticket->subject);
+    }
+
+    public function test_ticket_detail_shows_taxonomy_once_without_registered_asset_panel(): void
+    {
+        $user = $this->makeUser();
+        $asset = $this->makeAsset($user);
+        $part = $this->makeSparePart($asset);
+
+        $this->actingAs($user)
+            ->post(route('user.tickets.store'), [
+                'user_asset_id' => $asset->id,
+                'damaged_spare_part_id' => $part->id,
+                'description' => 'Layar berkedip saat dinyalakan.',
+            ])
+            ->assertRedirect();
+
+        $ticket = Ticket::firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('user.tickets.show', $ticket))
+            ->assertOk()
+            ->assertSee($asset->category->name)
+            ->assertSee($asset->subItem->name)
+            ->assertSee($asset->brand->name)
+            ->assertSee($asset->location->name)
+            ->assertDontSee('Aset Terdaftar');
     }
 
     public function test_ticket_from_web_asset_without_brand(): void
@@ -239,6 +350,7 @@ class UserAssetTest extends TestCase
     {
         $user = $this->makeUser();
         $asset = $this->makeAsset($user);
+        $part = $this->makeSparePart($asset);
         $admin = User::factory()->create(['role' => 'admin']);
         $technician = User::factory()->create([
             'role' => 'technician',
@@ -249,6 +361,7 @@ class UserAssetTest extends TestCase
         $this->actingAs($user)
             ->post(route('user.tickets.store'), [
                 'user_asset_id' => $asset->id,
+                'damaged_spare_part_id' => $part->id,
                 'description' => 'Layar berkedip saat dinyalakan.',
             ])
             ->assertRedirect();

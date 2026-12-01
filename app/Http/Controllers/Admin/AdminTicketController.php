@@ -4,31 +4,48 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReportRequest;
+use App\Models\SparePartRequest;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Services\PdfService;
 use App\Services\TicketTimeoutService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminTicketController extends Controller
 {
     public function index(Request $request)
     {
-        $tickets = Ticket::with('user', 'category', 'assignee')
-            ->when($request->status, fn($q) => $q->where('status', $request->status))
-            ->when($request->filter === 'waiting_approval', fn($q) => $q->where('waiting_approval', true))
+        $tickets = Ticket::with('user', 'category', 'assignee', 'pendingSparePartRequest')
+            ->when($request->status, fn ($q) => $q->where('status', $request->status))
+            ->when($request->filter === 'waiting_approval', fn ($q) => $q->where('waiting_approval', true))
+            ->when($request->filter === 'spare_part', fn ($q) => $q->whereHas('pendingSparePartRequest'))
             ->orderByUrgency()
             ->paginate(15);
 
         $validationCount = Ticket::where('waiting_approval', true)->count();
+        $sparePartCount = SparePartRequest::where('status', SparePartRequest::STATUS_PENDING)->count();
 
-        return view('admin.tickets.index', compact('tickets', 'validationCount'));
+        return view('admin.tickets.index', compact('tickets', 'validationCount', 'sparePartCount'));
     }
 
     public function show(Ticket $ticket)
     {
-        $ticket->load('replies.user', 'user', 'category', 'subItem', 'brand', 'location', 'asset', 'assignee');
-        
-        $technicians = \App\Models\User::where('role', 'technician')->get();
+        $ticket->load(
+            'replies.user',
+            'user',
+            'category',
+            'subItem',
+            'brand',
+            'location',
+            'asset',
+            'assignee',
+            'sparePartRequests.sparePart',
+            'pendingSparePartRequest.sparePart',
+            'approvedSparePartRequest.sparePart',
+        );
+
+        $technicians = User::where('role', 'technician')->get();
 
         return view('admin.tickets.show', compact('ticket', 'technicians'));
     }
@@ -67,7 +84,8 @@ class AdminTicketController extends Controller
     ) {
         if ($ticket->assigned_to) {
             $current = $ticket->assignee->name ?? 'teknisi terpilih';
-            return back()->with('error', 'Tiket ini sudah ditugaskan ke ' . $current . ' dan tidak dapat ditugaskan ulang.');
+
+            return back()->with('error', 'Tiket ini sudah ditugaskan ke '.$current.' dan tidak dapat ditugaskan ulang.');
         }
 
         if ($ticket->waiting_approval || in_array($ticket->status, ['done', 'rejected'], true)) {
@@ -78,17 +96,17 @@ class AdminTicketController extends Controller
             'assigned_to' => 'required|exists:users,id',
         ]);
 
-        $technician = \App\Models\User::findOrFail($request->assigned_to);
-        
+        $technician = User::findOrFail($request->assigned_to);
+
         if ($technician->role !== 'technician') {
             return back()->with('error', 'User yang dipilih bukan teknisi.');
         }
 
         if ($technician->technician_status !== 'ready') {
-            return back()->with('error', 'Teknisi ' . $technician->name . ' sedang sibuk dan tidak dapat ditugaskan.');
+            return back()->with('error', 'Teknisi '.$technician->name.' sedang sibuk dan tidak dapat ditugaskan.');
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use (
+        DB::transaction(function () use (
             $ticket,
             $technician,
             $timeoutService,
@@ -103,7 +121,7 @@ class AdminTicketController extends Controller
             $technician->update(['technician_status' => 'on_progress']);
         });
 
-        return back()->with('success', 'Tiket ditugaskan ke ' . $technician->name . '. Timer respons dimulai.');
+        return back()->with('success', 'Tiket ditugaskan ke '.$technician->name.'. Timer respons dimulai.');
     }
 
     public function approve(Ticket $ticket)
@@ -123,7 +141,7 @@ class AdminTicketController extends Controller
             ->exists();
 
         if (! $hasOtherActive) {
-            \App\Models\User::where('id', $ticket->assigned_to)->update(['technician_status' => 'ready']);
+            User::where('id', $ticket->assigned_to)->update(['technician_status' => 'ready']);
         }
 
         return back()->with('success', 'Tiket disetujui dan ditandai selesai (done). Teknisi kini Ready.');
@@ -155,8 +173,8 @@ class AdminTicketController extends Controller
 
             // Catat alasan penolakan ke log diskusi (internal: hanya admin & teknisi yang melihat).
             $ticket->replies()->create([
-                'user_id'          => auth()->id(),
-                'message'          => 'Validasi ditolak: ' . $request->rejection_reason,
+                'user_id' => auth()->id(),
+                'message' => 'Validasi ditolak: '.$request->rejection_reason,
                 'is_internal_note' => true,
             ]);
 
@@ -172,8 +190,8 @@ class AdminTicketController extends Controller
 
         // Alasan terlihat oleh user di halaman detail tiket (bukan catatan internal).
         $ticket->replies()->create([
-            'user_id'          => auth()->id(),
-            'message'          => 'Tiket ditolak berikut alasan: ' . $request->rejection_reason,
+            'user_id' => auth()->id(),
+            'message' => 'Tiket ditolak berikut alasan: '.$request->rejection_reason,
             'is_internal_note' => false,
         ]);
 
@@ -183,13 +201,13 @@ class AdminTicketController extends Controller
     public function reply(Request $request, Ticket $ticket)
     {
         $request->validate([
-            'message'           => 'required|string',
-            'is_internal_note'  => 'nullable|boolean',
+            'message' => 'required|string',
+            'is_internal_note' => 'nullable|boolean',
         ]);
 
         $ticket->replies()->create([
-            'user_id'          => auth()->id(),
-            'message'          => $request->message,
+            'user_id' => auth()->id(),
+            'message' => $request->message,
             'is_internal_note' => $request->boolean('is_internal_note'),
         ]);
 

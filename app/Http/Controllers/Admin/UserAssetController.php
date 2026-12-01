@@ -10,6 +10,7 @@ use App\Models\SubItem;
 use App\Models\User;
 use App\Models\UserAsset;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -41,12 +42,16 @@ class UserAssetController extends Controller
 
     public function create()
     {
-        return view('admin.user-assets.form', $this->formData());
+        return view('admin.user-assets.form', array_merge($this->formData(), [
+            'identifier' => $this->generateIdentifier(),
+        ]));
     }
 
     public function store(Request $request)
     {
         $validated = $this->validateAsset($request);
+        $validated['name'] = $this->generateAssetName($validated);
+        $validated['is_active'] = true;
 
         UserAsset::create($validated);
 
@@ -57,15 +62,16 @@ class UserAssetController extends Controller
 
     public function edit(UserAsset $userAsset)
     {
-        return view('admin.user-assets.form', array_merge(
-            $this->formData(),
-            ['asset' => $userAsset],
-        ));
+        return view('admin.user-assets.form', array_merge($this->formData(), [
+            'asset' => $userAsset,
+            'identifier' => $userAsset->identifier,
+        ]));
     }
 
     public function update(Request $request, UserAsset $userAsset)
     {
         $validated = $this->validateAsset($request);
+        $validated['name'] = $this->generateAssetName($validated);
 
         $userAsset->update($validated);
 
@@ -117,18 +123,15 @@ class UserAssetController extends Controller
                 Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', 'user')),
             ],
             'type' => ['required', Rule::in(UserAsset::TYPES)],
-            'name' => ['required', 'string', 'max:150'],
             'identifier' => ['nullable', 'string', 'max:150'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'sub_item_id' => ['nullable', 'exists:sub_items,id'],
             'brand_id' => ['nullable', 'exists:brands,id'],
             'location_id' => ['nullable', 'exists:locations,id'],
-            'is_active' => ['boolean'],
             'notes' => ['nullable', 'string'],
         ]);
 
-        $validated['is_active'] = $request->boolean('is_active');
-        $validated['identifier'] = ($validated['identifier'] ?? null) ?: null;
+        $validated['identifier'] = ($validated['identifier'] ?? null) ?: $this->generateIdentifier();
         $validated['notes'] = ($validated['notes'] ?? null) ?: null;
 
         if ($request->filled('sub_item_id') && $request->filled('category_id')) {
@@ -156,5 +159,33 @@ class UserAssetController extends Controller
         }
 
         return $validated;
+    }
+
+    private function generateAssetName(array $validated): string
+    {
+        $parts = [];
+
+        if (! empty($validated['sub_item_id'])) {
+            $parts[] = SubItem::find($validated['sub_item_id'])?->name;
+        }
+
+        if (! empty($validated['brand_id'])) {
+            $parts[] = Brand::find($validated['brand_id'])?->name;
+        }
+
+        if ($parts === []) {
+            $parts[] = UserAsset::TYPE_LABELS[$validated['type']] ?? 'Aset';
+        }
+
+        return implode(' ', array_filter($parts));
+    }
+
+    private function generateIdentifier(): string
+    {
+        do {
+            $identifier = 'AST-'.Str::upper(Str::random(8));
+        } while (UserAsset::where('identifier', $identifier)->exists());
+
+        return $identifier;
     }
 }

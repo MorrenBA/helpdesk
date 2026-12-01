@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 
 class Ticket extends Model
@@ -22,6 +23,8 @@ class Ticket extends Model
         'user_asset_id',
         'asset_name',
         'asset_identifier',
+        'damaged_spare_part_id',
+        'damaged_part_name',
         'assigned_to',
         'assigned_at',
         'response_due_at',
@@ -117,6 +120,30 @@ class Ticket extends Model
     public function replies(): HasMany
     {
         return $this->hasMany(Reply::class)->orderBy('created_at');
+    }
+
+    public function sparePartRequests(): HasMany
+    {
+        return $this->hasMany(SparePartRequest::class)->latest();
+    }
+
+    public function pendingSparePartRequest(): HasOne
+    {
+        return $this->hasOne(SparePartRequest::class)
+            ->where('status', SparePartRequest::STATUS_PENDING)
+            ->latest();
+    }
+
+    public function approvedSparePartRequest(): HasOne
+    {
+        return $this->hasOne(SparePartRequest::class)
+            ->where('status', SparePartRequest::STATUS_APPROVED)
+            ->latest();
+    }
+
+    public function requiresSparePart(): bool
+    {
+        return $this->damaged_spare_part_id !== null;
     }
 
     public function scopeOwnedBy($query, $userId)

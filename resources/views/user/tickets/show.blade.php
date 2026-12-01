@@ -94,6 +94,12 @@
                                                 </span>
                                                 @break
                                         @endswitch
+                                        @if($ticket->pendingSparePartRequest)
+                                            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold tracking-wide bg-violet-500/[0.12] text-violet-300 ring-1 ring-violet-400/20 shadow-sm shadow-violet-500/10">
+                                                <span class="h-1.5 w-1.5 rounded-full bg-violet-400 animate-pulse"></span>
+                                                Menunggu Spare Part
+                                            </span>
+                                        @endif
                                     </div>
                                     <h1 class="text-xl sm:text-2xl font-extrabold text-white leading-tight tracking-tight break-words">{{ $ticket->subject }}</h1>
                                     <div class="flex flex-wrap items-center gap-2 mt-3 text-xs">
@@ -109,6 +115,9 @@
                                         @endif
                                         @if($ticket->location)
                                             <span class="rounded-md bg-white/[0.04] px-2.5 py-1 font-medium text-slate-400 ring-1 ring-white/[0.06]">{{ $ticket->location->name }}</span>
+                                        @endif
+                                        @if($ticket->damaged_part_name)
+                                            <span class="rounded-md bg-amber-500/[0.08] px-2.5 py-1 font-medium text-amber-300 ring-1 ring-amber-400/20">Rusak: {{ $ticket->damaged_part_name }}</span>
                                         @endif
                                         <span class="inline-flex items-center gap-1.5 rounded-md bg-indigo-500/[0.1] px-2.5 py-1 font-medium text-indigo-300 ring-1 ring-indigo-400/20">
                                             <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-indigo-500/[0.2] text-[9px] font-bold text-indigo-100 ring-1 ring-indigo-400/30">{{ $ticket->assignee ? strtoupper(substr($ticket->assignee->name, 0, 1)) : '?' }}</span>
@@ -126,8 +135,6 @@
                                     </div>
                                 </div>
                             </div>
-
-                            <x-ticket-asset :ticket="$ticket" />
 
                             <div class="mt-6 pt-6 border-t border-white/[0.06]">
                                 <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Deskripsi Kendala</h3>
